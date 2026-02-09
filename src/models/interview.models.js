@@ -18,6 +18,18 @@ const interviewSchema = new mongoose.Schema({
     type: String,
     required: true
   },
+  fileUrl: {
+    type: String,
+    default: null
+  },
+  googleDriveFileId: {
+    type: String,
+    default: null
+  },
+  position: {
+    type: String,
+    default: 'Unknown Position'
+  },
   fileHash: {
     type: String,
     required: true,
