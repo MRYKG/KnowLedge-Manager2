@@ -61,7 +61,11 @@ const handleSingleFile = asyncHandler(async (req, res, next) => {
     candidateName: req.body.candidateName || await extractNameWithAI(file.originalname) || extractCandidateFromFilename(file.originalname) || "Unknown Candidate",
     position: req.body.position || "Unknown Position",
     interviewDate: req.body.meetingDate || new Date(),
-    fileName, transcriptText, fileHash, status: transcriptText ? "processing" : "pending"
+    fileName,
+    fileUrl,
+    transcriptText,
+    fileHash,
+    status: transcriptText ? "processing" : "pending"
   });
 
   req.interviewId = interview._id; req.transcriptText = transcriptText; req.fileUrl = fileUrl;
@@ -119,7 +123,11 @@ const processFileIndependently = async (file, bodyData) => {
     candidateName: bodyData.candidateName || await extractNameWithAI(file.originalname) || extractCandidateFromFilename(file.originalname) || "Unknown Candidate",
     position: bodyData.position || "Unknown Position",
     interviewDate: bodyData.meetingDate || new Date(),
-    fileName, transcriptText, fileHash, status: "pending"
+    fileName,
+    fileUrl,
+    transcriptText,
+    fileHash,
+    status: "pending"
   });
   console.log(`Interview created with ID: ${interview._id}`);
   // Trigger background processing with AI configuration

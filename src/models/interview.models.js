@@ -18,6 +18,18 @@ const interviewSchema = new mongoose.Schema({
     type: String,
     required: true
   },
+  fileUrl: {
+    type: String,
+    default: null
+  },
+  googleDriveFileId: {
+    type: String,
+    default: null
+  },
+  position: {
+    type: String,
+    default: 'Unknown Position'
+  },
   fileHash: {
     type: String,
     required: true,
@@ -77,6 +89,10 @@ const interviewSchema = new mongoose.Schema({
     what_went_well: [String],
     what_to_improve: [String],
     actionable_tips: [String]
+  },
+  isAIInterview: {
+    type: Boolean,
+    default: false
   },
   status: {
     type: String,

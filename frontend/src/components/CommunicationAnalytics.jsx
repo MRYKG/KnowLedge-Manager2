@@ -188,11 +188,11 @@ const CommunicationAnalytics = ({ data }) => {
           <div className="p-6 space-y-4">
             <MetricBar
               label="Repetition Control"
-              value={analytics.stutteringRepetition || 7}
+              value={analytics.repetitionControl || analytics.stutteringRepetition}
             />
             <MetricBar
               label="Sentence Completion"
-              value={analytics.sentenceCompletion || 7}
+              value={analytics.sentenceCompletion}
             />
             <MetricBar
               label="Flow"
