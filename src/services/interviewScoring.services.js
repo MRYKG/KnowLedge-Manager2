@@ -140,6 +140,8 @@ OBJECTIVE METRICS:
 - Estimate words per minute (typical: 120-150 WPM)
 - Identify repeated phrases or words
 - Note grammatical errors
+- Assess repetition control (0-10): How well does the candidate avoid repeating words/phrases unnecessarily?
+- Assess sentence completion (0-10): Does the candidate finish sentences clearly without trailing off?
 
 CONSISTENCY CHECK:
 - If you see the SAME transcript again, you MUST give the SAME scores
@@ -182,6 +184,8 @@ RETURN JSON IN EXACTLY THIS FORMAT:
     "grammar_score": number,
     "clarity_score": number,
     "fluency_score": number,
+    "repetition_control": number,
+    "sentence_completion": number,
     "incorrect_or_awkward_phrases": [string]
   },
   "communication_skills": {

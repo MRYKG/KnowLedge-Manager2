@@ -12,7 +12,12 @@ export const useInterviewUpdates = (initialData = []) => {
       const data = response.data.data?.interviews || [];
       setInterviews(data);
     } catch (error) {
-      console.error('Error fetching interviews:', error);
+      // Silently fail if backend is not available
+      if (error.code === 'ERR_NETWORK' || error.code === 'ERR_CONNECTION_REFUSED') {
+        console.warn('Backend not available, skipping interview updates');
+      } else {
+        console.error('Error fetching interviews:', error);
+      }
     } finally {
       setLoading(false);
     }

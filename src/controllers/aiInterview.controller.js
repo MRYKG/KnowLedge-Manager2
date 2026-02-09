@@ -14,10 +14,23 @@ export const startInterview = async (req, res, next) => {
 export const processTurn = async (req, res, next) => {
     try {
         const { sessionId, text } = req.body;
+        
+        if (!sessionId || !text) {
+            return res.status(400).json({ 
+                success: false, 
+                message: 'sessionId and text are required' 
+            });
+        }
+        
         const result = await handleTurn(sessionId, text);
         res.status(200).json(result);
     } catch (error) {
-        next(error);
+        console.error('processTurn error:', error.message, error.stack);
+        res.status(500).json({ 
+            success: false, 
+            message: error.message || 'Failed to process turn',
+            error: process.env.NODE_ENV === 'development' ? error.stack : undefined
+        });
     }
 };
 

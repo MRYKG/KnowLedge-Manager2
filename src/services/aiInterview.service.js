@@ -1,11 +1,11 @@
 import { LiveSession } from '../models/LiveSession.js';
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenerativeAI } from "@google/generative-ai";
 import { config } from '../config/config.js';
 import { scoreInterview } from './interviewScoring.services.js';
 import { Interview } from '../models/interview.models.js';
 import mongoose from 'mongoose';
 
-const genAI = new GoogleGenAI({ apiKey: config.GOOGLE_GENAI_API_KEY });
+const genAI = new GoogleGenerativeAI(config.GOOGLE_GENAI_API_KEY);
 
 export const startSession = async (data) => {
     const { candidateName, role, level, experience, duration } = data;
@@ -44,39 +44,44 @@ If you are ready, let's begin.`;
 };
 
 export const handleTurn = async (sessionId, candidateText) => {
-    const session = await LiveSession.findById(sessionId);
-    if (!session) throw new Error("Session not found");
-    if (session.status === 'COMPLETED') throw new Error("Session already completed");
+    try {
+        const session = await LiveSession.findById(sessionId);
+        if (!session) throw new Error("Session not found");
+        if (session.status === 'COMPLETED') throw new Error("Session already completed");
 
-    // 1. Save candidate response
-    session.history.push({
-        role: 'user',
-        content: candidateText,
-        timestamp: new Date()
-    });
+        // 1. Save candidate response
+        session.history.push({
+            role: 'user',
+            content: candidateText,
+            timestamp: new Date()
+        });
 
-    session.status = 'PROCESSING';
-    await session.save();
+        session.status = 'PROCESSING';
+        await session.save();
 
-    // 2. Check time
-    const elapsedMinutes = (new Date() - new Date(session.startTime)) / 60000;
-    if (elapsedMinutes >= session.durationMinutes) {
-        return await endSession(sessionId);
+        // 2. Check time
+        const elapsedMinutes = (new Date() - new Date(session.startTime)) / 60000;
+        if (elapsedMinutes >= session.durationMinutes) {
+            return await endSession(sessionId);
+        }
+
+        // 3. Generate Next Question with LLM
+        const nextQuestion = await generateNextQuestion(session);
+
+        session.history.push({
+            role: 'ai',
+            content: nextQuestion,
+            timestamp: new Date()
+        });
+
+        session.status = 'AI_SPEAKING';
+        await session.save();
+
+        return { sessionId: session._id, message: nextQuestion, status: session.status };
+    } catch (error) {
+        console.error('handleTurn error:', error);
+        throw error;
     }
-
-    // 3. Generate Next Question with LLM
-    const nextQuestion = await generateNextQuestion(session);
-
-    session.history.push({
-        role: 'ai',
-        content: nextQuestion,
-        timestamp: new Date()
-    });
-
-    session.status = 'AI_SPEAKING';
-    await session.save();
-
-    return { sessionId: session._id, message: nextQuestion, status: session.status };
 };
 
 export const endSession = async (sessionId) => {
@@ -140,33 +145,73 @@ Have a great day.`;
 };
 
 const generateNextQuestion = async (session) => {
-    const historyText = session.history.map(h => `${h.role === 'ai' ? 'Alex' : 'Candidate'}: ${h.content}`).join('\n');
+    try {
+        const historyText = session.history.map(h => `${h.role === 'ai' ? 'Alex' : 'Candidate'}: ${h.content}`).join('\n');
+        const questionCount = session.history.filter(h => h.role === 'ai').length;
+        
+        // Extract all previously asked questions
+        const previousQuestions = session.history
+            .filter(h => h.role === 'ai')
+            .map(h => h.content)
+            .join('\n');
 
-    const prompt = `
-  You are Alex, a professional corporate interviewer conducting a communication assessment.
-  Role: ${session.role}
-  Level: ${session.level}
-  Experience: ${session.experience || 'N/A'}
-  
-  History:
-  ${historyText}
-  
-  Task: Generate the next single open-ended interview question based on the candidate's last response.
-  Rules:
-  - Keep it professional, calm, corporate.
-  - Do NOT repeat questions.
-  - Dig deeper into their previous answer if relevant (follow-up).
-  - If the previous answer was short, ask for elaboration.
-  - Do NOT say "Great", "Okay", "I see" - just ask the question directly.
-  - Question should be about 1-2 sentences max.
-  - Focus on communication skills, storytelling, and professional behavior.
-  
-  Next Question:
-  `;
+        const prompt = `You are Alex, a professional corporate interviewer conducting a communication assessment.
+Role: ${session.role}
+Level: ${session.level}
+Experience: ${session.experience || 'N/A'}
+Question Number: ${questionCount}
 
-    const result = await genAI.models.generateContent({
-        model: "gemini-2.5-flash",
-        contents: prompt
-    });
-    return result.text;
+Conversation History:
+${historyText}
+
+PREVIOUSLY ASKED QUESTIONS (DO NOT REPEAT ANY OF THESE):
+${previousQuestions}
+
+Task: Generate ONE completely NEW interview question that has NEVER been asked before.
+Rules:
+- CRITICAL: The question MUST be 100% different from all previously asked questions
+- Do NOT ask about topics already covered
+- Ask about: teamwork, problem-solving, conflict resolution, leadership, communication style, work challenges, adaptability, decision-making, or professional growth
+- Keep it professional and conversational
+- Question should be 1-2 sentences max
+- Do NOT include any preamble like "Great" or "Okay"
+- Just output the question directly
+
+New Unique Question:`;
+
+        const model = genAI.getGenerativeModel({ 
+            model: "gemini-1.5-flash",
+            generationConfig: {
+                temperature: 1.0,
+                topP: 0.95,
+                topK: 64,
+                maxOutputTokens: 100,
+            }
+        });
+        
+        const result = await model.generateContent(prompt);
+        const text = result.response.text().trim();
+        
+        if (!text || text.trim() === '') {
+            throw new Error('Empty response from AI');
+        }
+        
+        console.log('Generated question:', text);
+        return text;
+    } catch (error) {
+        console.error('generateNextQuestion error:', error.message);
+        // Diverse fallback questions
+        const fallbacks = [
+            "Can you describe a challenging project where you had to collaborate with multiple stakeholders?",
+            "Tell me about a time when you had to make a difficult decision with limited information.",
+            "How do you approach learning new skills or technologies in your field?",
+            "Describe a situation where you had to manage conflicting priorities.",
+            "What strategies do you use to maintain work-life balance during busy periods?",
+            "Can you share an example of how you've mentored or helped a colleague?",
+            "Tell me about a time when you received constructive criticism and how you handled it.",
+            "How do you stay motivated when working on long-term projects?"
+        ];
+        const questionCount = session.history.filter(h => h.role === 'ai').length;
+        return fallbacks[questionCount % fallbacks.length];
+    }
 };

@@ -12,13 +12,24 @@ const AIInterviewPage = () => {
     });
     const [started, setStarted] = useState(false);
 
-    const { status, messages, startInterview, currentTranscript } = useConversation();
+    const { status, messages, startInterview, currentTranscript, candidateName: intervieweeName } = useConversation();
     const [permissionsGranted, setPermissionsGranted] = useState(false);
+    const [showCompletionPopup, setShowCompletionPopup] = useState(false);
+
+    const handlePermissionGranted = (granted) => {
+        setPermissionsGranted(granted);
+        if (granted) {
+            // Wait 2 seconds after camera/mic access, then start interview
+            setTimeout(() => {
+                startInterview(formData);
+            }, 2000);
+        }
+    };
 
     const handleSubmit = (e) => {
         e.preventDefault();
         setStarted(true);
-        startInterview(formData);
+        // Interview will start after permissions are granted
     };
 
     if (!started) {
@@ -78,7 +89,7 @@ const AIInterviewPage = () => {
                                 value={formData.duration}
                                 onChange={(e) => setFormData({ ...formData, duration: Number(e.target.value) })}
                             >
-                                <option value={1}>1 Minutes</option>
+                                <option value={5}>5 Minutes</option>
                                 <option value={10}>10 Minutes</option>
                             </select>
                         </div>
@@ -109,7 +120,11 @@ const AIInterviewPage = () => {
                             </span>
                             <span className="text-gray-400 text-sm">Session ID: {started ? 'Active' : '...'}</span>
                         </div>
-                        <WebcamComp onPermissionGranted={setPermissionsGranted} />
+                        <WebcamComp 
+                            onPermissionGranted={handlePermissionGranted}
+                            candidateName={formData.candidateName}
+                            interviewCompleted={status === 'COMPLETED'}
+                        />
                     </div>
 
                     {/* Status Indicator */}
@@ -125,6 +140,7 @@ const AIInterviewPage = () => {
                             {status === 'PROCESSING' && "Thinking..."}
                             {status === 'COMPLETED' && "Interview Completed"}
                             {status === 'INITIALIZING' && "Preparing..."}
+                            {status === 'WAITING_PERMISSION' && "Waiting for camera and microphone access..."}
                         </div>
 
                         <p className="mt-4 text-sm text-gray-400">
@@ -165,6 +181,32 @@ const AIInterviewPage = () => {
                     </div>
                 </div>
             </div>
+
+            {/* Completion Popup */}
+            {status === 'COMPLETED' && (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                    <div className="bg-white rounded-2xl p-8 max-w-md w-full mx-4 shadow-2xl">
+                        <div className="text-center">
+                            <div className="mb-4">
+                                <svg className="mx-auto h-16 w-16 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                            </div>
+                            <h2 className="text-2xl font-bold text-gray-900 mb-2">Interview Complete!</h2>
+                            <p className="text-lg text-gray-700 mb-6">
+                                Thank you, <span className="font-bold text-indigo-600">{formData.candidateName}</span>!
+                            </p>
+                            <p className="text-gray-600 mb-6">Have a Good Day!</p>
+                            <button
+                                onClick={() => window.location.href = '/dashboard'}
+                                className="w-full bg-indigo-600 text-white py-3 px-6 rounded-lg font-semibold hover:bg-indigo-700 transition-colors"
+                            >
+                                Go to Dashboard
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

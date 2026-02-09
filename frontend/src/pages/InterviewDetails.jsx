@@ -100,6 +100,8 @@ const InterviewDetails = () => {
             confidenceScore: interview.communication_skills?.confidence_score,
             clarityScore: interview.language_quality?.clarity_score,
             clarityPronunciation: interview.language_quality?.clarity_score,
+            repetitionControl: interview.language_quality?.repetition_control,
+            sentenceCompletion: interview.language_quality?.sentence_completion,
             speechRate: interview.speech_metrics?.words_per_minute
               ? Math.min(interview.speech_metrics.words_per_minute / 20, 10)
               : 7,

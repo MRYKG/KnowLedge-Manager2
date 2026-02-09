@@ -1,16 +1,20 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
+import axios from 'axios';
 
 // Configuration - Uses Vite proxy
 const BACKEND_URL = '/api/v1/ai-interviewer';
+const SPEECH_URL = '/api/v1/speech';
 
 export const useConversation = () => {
-    const [status, setStatus] = useState('IDLE'); // IDLE, INITIALIZING, AI_SPEAKING, LISTENING, PROCESSING, COMPLETED
-    const [messages, setMessages] = useState([]); // { role: 'ai' | 'user', text: string }
+    const [status, setStatus] = useState('WAITING_PERMISSION');
+    const [messages, setMessages] = useState([]);
     const [sessionId, setSessionId] = useState(null);
     const [currentTranscript, setCurrentTranscript] = useState('');
-
+    const [candidateName, setCandidateName] = useState('');
+    const audioRef = useRef(null);
     const recognitionRef = useRef(null);
-    const synthesisRef = useRef(window.speechSynthesis);
+    const isSpeakingRef = useRef(false);
+    const hasStartedRef = useRef(false);
 
     // Initialize Speech Recognition
     useEffect(() => {
@@ -44,31 +48,71 @@ export const useConversation = () => {
         }
     }, []);
 
-    const speak = useCallback((text, onEnd) => {
-        if (!synthesisRef.current) return;
-
-        synthesisRef.current.cancel();
-
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = 'en-US';
-        utterance.rate = 1.0;
-        utterance.pitch = 1.0;
-
-        const voices = synthesisRef.current.getVoices();
-        const preferredVoice = voices.find(voice => voice.name.includes("Google US English") || voice.name.includes("Microsoft David"));
-        if (preferredVoice) utterance.voice = preferredVoice;
-
-        utterance.onend = () => {
+    const speak = useCallback(async (text, onEnd) => {
+        // Stop any currently playing audio
+        if (audioRef.current) {
+            audioRef.current.pause();
+            audioRef.current = null;
+        }
+        
+        // Prevent multiple simultaneous calls
+        if (isSpeakingRef.current) {
+            console.log('Already speaking, skipping...');
+            return;
+        }
+        
+        isSpeakingRef.current = true;
+        
+        try {
+            setStatus('AI_SPEAKING');
+            
+            const response = await axios.post('http://localhost:3000/api/v1/speech/synthesize', 
+                { text },
+                { responseType: 'blob' }
+            );
+            
+            const audioBlob = new Blob([response.data], { type: 'audio/mpeg' });
+            const audioUrl = URL.createObjectURL(audioBlob);
+            
+            const audio = new Audio(audioUrl);
+            audioRef.current = audio;
+            
+            audio.onended = () => {
+                URL.revokeObjectURL(audioUrl);
+                audioRef.current = null;
+                isSpeakingRef.current = false;
+                setStatus('LISTENING');
+                if (onEnd) onEnd();
+            };
+            
+            audio.onerror = () => {
+                console.error('Audio playback error');
+                URL.revokeObjectURL(audioUrl);
+                audioRef.current = null;
+                isSpeakingRef.current = false;
+                setStatus('LISTENING');
+                if (onEnd) onEnd();
+            };
+            
+            await audio.play();
+        } catch (error) {
+            console.error('TTS error:', error);
+            isSpeakingRef.current = false;
             setStatus('LISTENING');
             if (onEnd) onEnd();
-        };
-
-        setStatus('AI_SPEAKING');
-        synthesisRef.current.speak(utterance);
+        }
     }, []);
 
     const startInterview = async (config) => {
+        // Prevent double-start from React StrictMode
+        if (hasStartedRef.current) {
+            console.log('Interview already started, skipping...');
+            return;
+        }
+        hasStartedRef.current = true;
+        
         try {
+            setCandidateName(config.candidateName);
             setStatus('INITIALIZING');
             const res = await fetch(`${BACKEND_URL}/start`, {
                 method: 'POST',
@@ -83,6 +127,7 @@ export const useConversation = () => {
             speak(data.message, () => startListening(data.sessionId));
         } catch (err) {
             console.error("Failed to start interview", err);
+            hasStartedRef.current = false;
             setStatus('ERROR');
         }
     };
@@ -92,7 +137,14 @@ export const useConversation = () => {
         setCurrentTranscript('');
 
         if (recognitionRef.current) {
-            recognitionRef.current.start();
+            try {
+                // Check if already running before starting
+                if (!recognitionRef.current.recognizing) {
+                    recognitionRef.current.start();
+                }
+            } catch (e) {
+                console.error('Recognition start error:', e);
+            }
         }
     };
 
@@ -144,6 +196,7 @@ export const useConversation = () => {
         status,
         messages,
         startInterview,
-        currentTranscript
+        currentTranscript,
+        candidateName
     };
 };
