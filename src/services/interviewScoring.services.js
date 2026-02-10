@@ -7,9 +7,10 @@ dotenv.config();
 export const scoreInterview = async (transcript, candidateName = null, customApiKey = null, selectedModel = null) => {
   try {
     console.log("Starting interview scoring...");
-    console.log("Selected model:", selectedModel);
     
-    const model = selectedModel || "gemini-2.5-flash";
+    // Default to OpenAI GPT-4 for better scoring accuracy
+    const model = selectedModel || "gpt-4o-mini";
+    console.log("Using model:", model);
     
     // Determine if it's a GPT or Gemini model
     const isGPTModel = model.includes('gpt');

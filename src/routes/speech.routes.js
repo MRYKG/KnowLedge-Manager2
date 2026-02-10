@@ -48,7 +48,7 @@ router.post('/synthesize', async (req, res) => {
       model: 'tts-1-hd',
       voice: 'nova',
       input: text,
-      speed: 1.0
+      speed: 0.95
     }, {
       headers: {
         'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`,

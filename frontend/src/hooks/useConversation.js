@@ -41,7 +41,27 @@ export const useConversation = () => {
             };
 
             recognition.onerror = (event) => {
-                console.error("Speech recognition error", event.error);
+                if (event.error === 'no-speech') {
+                    // Silently ignore no-speech errors - this is normal when user pauses
+                    console.log('No speech detected, waiting...');
+                } else if (event.error === 'aborted') {
+                    // Ignore aborted errors - happens during normal stop/start
+                    console.log('Recognition aborted');
+                } else {
+                    console.error("Speech recognition error", event.error);
+                }
+            };
+
+            recognition.onend = () => {
+                // Auto-restart if we're still in LISTENING mode
+                // This handles the no-speech timeout gracefully
+                if (recognitionRef.current && recognitionRef.current._shouldBeListening) {
+                    try {
+                        recognitionRef.current.start();
+                    } catch (e) {
+                        // Ignore restart errors
+                    }
+                }
             };
 
             recognitionRef.current = recognition;
@@ -62,10 +82,9 @@ export const useConversation = () => {
         }
         
         isSpeakingRef.current = true;
+        setStatus('AI_SPEAKING');
         
         try {
-            setStatus('AI_SPEAKING');
-            
             const response = await axios.post('http://localhost:3000/api/v1/speech/synthesize', 
                 { text },
                 { responseType: 'blob' }
@@ -81,8 +100,11 @@ export const useConversation = () => {
                 URL.revokeObjectURL(audioUrl);
                 audioRef.current = null;
                 isSpeakingRef.current = false;
-                setStatus('LISTENING');
-                if (onEnd) onEnd();
+                // Pause before starting to listen (natural conversation flow)
+                setTimeout(() => {
+                    setStatus('LISTENING');
+                    if (onEnd) onEnd();
+                }, 800);
             };
             
             audio.onerror = () => {
@@ -122,8 +144,9 @@ export const useConversation = () => {
             const data = await res.json();
 
             setSessionId(data.sessionId);
+            
+            // Add message to UI and speak simultaneously
             setMessages([{ role: 'ai', text: data.message }]);
-
             speak(data.message, () => startListening(data.sessionId));
         } catch (err) {
             console.error("Failed to start interview", err);
@@ -138,6 +161,9 @@ export const useConversation = () => {
 
         if (recognitionRef.current) {
             try {
+                // Mark that we want to be listening
+                recognitionRef.current._shouldBeListening = true;
+                
                 // Check if already running before starting
                 if (!recognitionRef.current.recognizing) {
                     recognitionRef.current.start();
@@ -162,7 +188,12 @@ export const useConversation = () => {
     const submitResponse = async () => {
         if (!sessionId || !currentTranscript.trim()) return;
 
-        if (recognitionRef.current) recognitionRef.current.stop();
+        // Stop listening and mark that we don't want auto-restart
+        if (recognitionRef.current) {
+            recognitionRef.current._shouldBeListening = false;
+            recognitionRef.current.stop();
+        }
+        
         setStatus('PROCESSING');
 
         const userText = currentTranscript;
@@ -178,10 +209,12 @@ export const useConversation = () => {
             const data = await res.json();
 
             if (data.status === 'COMPLETED') {
-                setStatus('COMPLETED');
+                // Add message and speak simultaneously
                 setMessages(prev => [...prev, { role: 'ai', text: data.message }]);
+                setStatus('COMPLETED');
                 speak(data.message);
             } else {
+                // Add message and speak simultaneously
                 setMessages(prev => [...prev, { role: 'ai', text: data.message }]);
                 speak(data.message, () => startListening(sessionId));
             }
