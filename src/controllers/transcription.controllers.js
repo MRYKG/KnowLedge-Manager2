@@ -2,7 +2,7 @@ import { Interview } from "../models/interview.models.js";
 import ApiError from "../utils/ApiError.js";
 import ApiResponse from "../utils/ApiResponse.js";
 import asyncHandler from "../utils/asyncHandler.js";
-import { scoreInterview } from "../services/interviewScoring.services.js";
+import { scoreInterview, scoreInterviewFromAudio } from "../services/interviewScoring.services.js";
 import { analyzeInterviewWithAssemblyAI, getTranscriptInsights } from "../services/assemblyAIAnalysis.services.js";
 import { extractTranscript } from "../utils/extractTranscriptFromAudio.js";
 
@@ -34,6 +34,95 @@ const createTranscriptCore = async (req, res) => {
     throw new ApiError(400, "No file associated with this interview");
   }
   console.log("Extracting transcript for file:", fileName);
+  
+  // Check if audio-direct mode is enabled
+  const useAudioDirect = process.env.USE_AUDIO_DIRECT === 'true';
+  
+  if (useAudioDirect) {
+    console.log("🎵 Using AUDIO-DIRECT analysis mode");
+    return await processAudioDirect(interview, req, res);
+  } else {
+    console.log("📝 Using TRANSCRIPT-BASED analysis mode");
+    return await processTranscriptBased(interview, req, res, fileName);
+  }
+};
+
+// NEW: Audio-direct processing
+const processAudioDirect = async (interview, req, res) => {
+  const interviewId = interview._id;
+  
+  // Get audio URL from interview
+  const audioUrl = interview.fileUrl;
+  if (!audioUrl) {
+    throw new ApiError(400, "No audio file URL found");
+  }
+  
+  console.log(`Audio URL: ${audioUrl}`);
+  
+  // Update status to processing
+  interview.status = "processing";
+  await interview.save();
+  
+  let interviewScore = null;
+  
+  try {
+    // Score interview directly from audio
+    const scoring = await scoreInterviewFromAudio(
+      audioUrl,
+      interview.candidateName,
+      req.body.customApiKey,
+      req.body.selectedModel
+    );
+    
+    console.log("Audio-direct scoring completed");
+    
+    // Update interview with scores
+    const updatedInterview = await Interview.findByIdAndUpdate(
+      interviewId,
+      {
+        transcriptText: "[Audio analyzed directly - no transcript generated]",
+        overall_communication_score: scoring.overall_communication_score,
+        interviewer_name: scoring.interviewer_name,
+        interviewee_name: scoring.interviewee_name,
+        summary: scoring.summary,
+        speech_metrics: scoring.speech_metrics || {
+          words_per_minute: 0,
+          pause_analysis: { long_pauses_detected: false, average_pause_duration_seconds: 0 },
+          filler_words: { total_count: 0, fillers_per_minute: 0, most_common_fillers: [] },
+          repetition: { repeated_words_detected: false, examples: [] }
+        },
+        language_quality: scoring.language_quality,
+        communication_skills: scoring.communication_skills,
+        coaching_feedback: scoring.coaching_feedback,
+        status: 'scored'
+      },
+      { new: true }
+    );
+    
+    interviewScore = updatedInterview;
+    console.log(`Interview ${interviewId} scored successfully via audio-direct`);
+  } catch (error) {
+    console.error('Error during audio-direct scoring:', error);
+    interview.status = 'pending';
+    await interview.save();
+    throw error;
+  }
+  
+  // Send response if not called from background processing
+  if (res && res.headersSent === false && typeof res.status === 'function') {
+    res
+      .status(200)
+      .json(
+        new ApiResponse(200, { interview: interviewScore }, "Interview processing completed")
+      );
+  }
+  
+  return interviewScore;
+};
+
+// EXISTING: Transcript-based processing
+const processTranscriptBased = async (interview, req, res, fileName) => {
+  const interviewId = interview._id;
   
   let transcriptText = req.transcriptText || "";
   let speechMetrics = {};
