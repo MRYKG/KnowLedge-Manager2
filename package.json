@@ -13,6 +13,7 @@
   "license": "ISC",
   "description": "https://docs.google.com/forms/d/e/1FAIpQLSfO4wfElBBWjO3wRQqSPnVTta3NXFvPXa5cs0QIZc1r8z5Jdw/viewform?usp=pp_url",
   "dependencies": {
+    "@elevenlabs/elevenlabs-js": "^2.35.0",
     "@google/genai": "^1.21.0",
     "@google/generative-ai": "^0.24.1",
     "@googleapis/drive": "^20.0.1",

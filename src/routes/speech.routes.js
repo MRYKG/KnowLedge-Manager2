@@ -3,10 +3,15 @@ import multer from 'multer';
 import FormData from 'form-data';
 import fs from 'fs';
 import axios from 'axios';
+import { ElevenLabsClient } from '@elevenlabs/elevenlabs-js';
 import { config } from '../config/config.js';
 
 const router = express.Router();
 const upload = multer({ dest: 'temp/audio-uploads/' });
+
+const elevenlabs = new ElevenLabsClient({
+  apiKey: process.env.ELEVEN_API_KEY
+});
 
 // STT endpoint using OpenAI Whisper API
 router.post('/transcribe', upload.single('audio'), async (req, res) => {
@@ -29,7 +34,7 @@ router.post('/transcribe', upload.single('audio'), async (req, res) => {
   }
 });
 
-// TTS endpoint using OpenAI TTS API
+// TTS endpoint using ElevenLabs API
 router.post('/synthesize', async (req, res) => {
   try {
     const { text } = req.body;
@@ -38,34 +43,37 @@ router.post('/synthesize', async (req, res) => {
       return res.status(400).json({ error: 'Text is required' });
     }
     
-    if (!process.env.OPENAI_API_KEY) {
-      console.error('OPENAI_API_KEY is not configured in environment variables');
-      return res.status(500).json({ error: 'OpenAI API key not configured' });
+    if (!process.env.ELEVEN_API_KEY) {
+      console.error('ELEVEN_API_KEY is not configured');
+      return res.status(500).json({ error: 'ElevenLabs API key not configured' });
     }
     
-    console.log('Calling OpenAI TTS API...');
-    const response = await axios.post('https://api.openai.com/v1/audio/speech', {
-      model: 'tts-1-hd',
-      voice: 'nova',
-      input: text,
-      speed: 0.95
-    }, {
-      headers: {
-        'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`,
-        'Content-Type': 'application/json'
-      },
-      responseType: 'arraybuffer'
-    });
+    console.log('Calling ElevenLabs TTS API...');
+    
+    const audio = await elevenlabs.textToSpeech.convert(
+      'JBFqnCBsd6RMkjVDRZzb', // George voice
+      {
+        text: text,
+        model_id: 'eleven_multilingual_v2',
+        output_format: 'mp3_44100_128'
+      }
+    );
+    
+    // Convert stream to buffer
+    const chunks = [];
+    for await (const chunk of audio) {
+      chunks.push(chunk);
+    }
+    const buffer = Buffer.concat(chunks);
     
     res.set('Content-Type', 'audio/mpeg');
-    res.send(Buffer.from(response.data));
+    res.send(buffer);
   } catch (err) {
-    console.error('TTS Error:', err.response?.status, err.response?.data || err.message);
-    const errorMsg = err.response?.data?.error?.message || err.message;
+    console.error('TTS Error:', err.message);
     res.status(500).json({ 
       error: 'TTS service failed', 
-      details: errorMsg,
-      hint: 'Check if OPENAI_API_KEY is valid and has credits'
+      details: err.message,
+      hint: 'Check if ELEVEN_API_KEY is valid and has credits'
     });
   }
 });
