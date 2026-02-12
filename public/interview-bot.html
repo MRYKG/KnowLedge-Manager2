@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Interview Bot</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+        }
+        .container {
+            text-align: center;
+            max-width: 600px;
+        }
+        h1 {
+            font-size: 2.5em;
+            margin-bottom: 20px;
+        }
+        .status {
+            font-size: 1.2em;
+            margin: 20px 0;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+        }
+        .question {
+            font-size: 1.5em;
+            margin: 30px 0;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 15px;
+            min-height: 60px;
+        }
+        .log {
+            margin-top: 20px;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            max-height: 200px;
+            overflow-y: auto;
+            font-size: 0.9em;
+            text-align: left;
+        }
+        .avatar {
+            width: 150px;
+            height: 150px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.3);
+            margin: 20px auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 4em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="avatar">🤖</div>
+        <h1>AI Interview Assistant</h1>
+        <div class="status" id="status">Initializing...</div>
+        <div class="question" id="question">Waiting to start...</div>
+        <div class="log" id="log"></div>
+    </div>
+
+    <audio id="audioPlayer" style="display: none;"></audio>
+
+    <script>
+        const statusEl = document.getElementById('status');
+        const questionEl = document.getElementById('question');
+        const logEl = document.getElementById('log');
+        const audioPlayer = document.getElementById('audioPlayer');
+
+        let questions = [];
+        let audioUrls = [];
+        let currentQuestionIndex = 0;
+        let isProcessing = false;
+
+        function log(message) {
+            const timestamp = new Date().toLocaleTimeString();
+            logEl.innerHTML += `<div>[${timestamp}] ${message}</div>`;
+            logEl.scrollTop = logEl.scrollHeight;
+            console.log(message);
+        }
+
+        function updateStatus(status) {
+            statusEl.textContent = status;
+            log(`Status: ${status}`);
+        }
+
+        function updateQuestion(question) {
+            questionEl.textContent = question;
+        }
+
+        // Parse URL parameters
+        function getUrlParams() {
+            const params = new URLSearchParams(window.location.search);
+            const questionsParam = params.get('questions');
+            const audioUrlsParam = params.get('audioUrls');
+            
+            return {
+                questions: questionsParam ? questionsParam.split('|') : [
+                    'Hello! Thank you for joining. Can you please introduce yourself?',
+                    'Tell me about your previous work experience.',
+                    'What are your key strengths?'
+                ],
+                audioUrls: audioUrlsParam ? JSON.parse(decodeURIComponent(audioUrlsParam)) : [],
+                botId: params.get('botId') || 'unknown'
+            };
+        }
+
+        const config = getUrlParams();
+        questions = config.questions;
+        audioUrls = config.audioUrls;
+
+        // Play audio
+        async function playAudio(url) {
+            return new Promise((resolve, reject) => {
+                audioPlayer.src = url;
+                audioPlayer.onended = () => {
+                    log('Audio finished playing');
+                    resolve();
+                };
+                audioPlayer.onerror = (error) => {
+                    log(`Audio error: ${error}`);
+                    reject(error);
+                };
+                audioPlayer.play().then(() => {
+                    log('Playing audio...');
+                }).catch(reject);
+            });
+        }
+
+        // Conduct interview
+        async function conductInterview() {
+            log('Starting interview...');
+            updateStatus('Interview in progress');
+
+            for (let i = 0; i < questions.length; i++) {
+                currentQuestionIndex = i;
+                const question = questions[i];
+                
+                log(`Question ${i + 1}/${questions.length}`);
+                updateQuestion(question);
+                
+                isProcessing = true;
+                
+                // Play audio if available
+                if (audioUrls[i]) {
+                    try {
+                        await playAudio(audioUrls[i].audioUrl);
+                    } catch (error) {
+                        log(`Failed to play audio, using text: ${error}`);
+                    }
+                }
+                
+                // Wait for response (30 seconds)
+                updateStatus(`Listening for response... (${i + 1}/${questions.length})`);
+                log('Waiting for candidate response (30s)...');
+                
+                await new Promise(resolve => setTimeout(resolve, 30000));
+                
+                isProcessing = false;
+                
+                // Small pause between questions
+                if (i < questions.length - 1) {
+                    await new Promise(resolve => setTimeout(resolve, 2000));
+                }
+            }
+
+            log('Interview completed!');
+            updateStatus('Interview completed');
+            updateQuestion('Thank you for your time! The interview has been recorded.');
+        }
+
+        // Initialize
+        async function initialize() {
+            log('Initializing AI Interview Bot...');
+            log(`Bot ID: ${config.botId}`);
+            log(`Questions loaded: ${questions.length}`);
+            log(`Audio URLs loaded: ${audioUrls.length}`);
+            
+            updateStatus('Ready to start');
+            
+            // Wait 3 seconds then start
+            await new Promise(resolve => setTimeout(resolve, 3000));
+            
+            // Start interview
+            await conductInterview();
+        }
+
+        // Start when page loads
+        window.addEventListener('load', () => {
+            log('Page loaded');
+            initialize();
+        });
+
+        // Handle errors
+        window.addEventListener('error', (event) => {
+            log(`Error: ${event.message}`);
+        });
+    </script>
+</body>
+</html>       // Start interview
+                await conductInterview();
+            } else {
+                updateStatus('Failed to initialize');
+            }
+        }
+
+        // Start when page loads
+        window.addEventListener('load', () => {
+            log('Page loaded');
+            initialize();
+        });
+
+        // Handle errors
+        window.addEventListener('error', (event) => {
+            log(`Error: ${event.message}`);
+        });
+    </script>
+</body>
+</html>

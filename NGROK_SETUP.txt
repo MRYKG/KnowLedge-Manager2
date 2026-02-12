@@ -1,0 +1,66 @@
+# Ngrok Setup for Interview Bot
+
+## Step 1: Install ngrok
+```bash
+# Download from https://ngrok.com/download
+# Or install via npm
+npm install -g ngrok
+```
+
+## Step 2: Start Bot Webpage Server
+```bash
+npm run bot-server
+# Server will run on http://localhost:3001
+```
+
+## Step 3: Start ngrok Tunnel
+```bash
+# In a new terminal
+ngrok http 3001
+```
+
+## Step 4: Copy ngrok URL
+You'll see output like:
+```
+Forwarding  https://abc123.ngrok-free.app -> http://localhost:3001
+```
+
+## Step 5: Update .env
+```env
+BOT_WEBPAGE_URL=https://abc123.ngrok-free.app/interview-bot.html
+```
+
+## Step 6: Restart Main Server
+```bash
+npm run dev
+```
+
+## Quick Start Script
+Run this to start both servers:
+```bash
+# Terminal 1: Start bot webpage server
+npm run bot-server
+
+# Terminal 2: Start ngrok
+ngrok http 3001
+
+# Terminal 3: Start main server (after updating .env)
+npm run dev
+```
+
+## Testing
+```bash
+curl -X POST http://localhost:3000/api/v1/interview-scheduler/schedule \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "meetingUrl": "https://meet.google.com/xxx-yyyy-zzz",
+    "candidateEmail": "test@example.com",
+    "questions": ["Question 1", "Question 2"]
+  }'
+```
+
+## Notes
+- ngrok URL changes each time you restart (free tier)
+- For production, use a static domain or deploy the webpage
+- Keep ngrok terminal open while testing

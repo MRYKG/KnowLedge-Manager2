@@ -6,7 +6,8 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "nodemon server.js",
-    "start": "node server.js"
+    "start": "node server.js",
+    "bot-server": "node start-bot-server.js"
   },
   "keywords": [],
   "author": "",
@@ -40,7 +41,9 @@
     "nodemon": "^3.0.2",
     "openai": "^6.17.0",
     "pdf-parse": "^2.2.16",
+    "playwright": "^1.49.1",
     "puppeteer": "^24.36.1",
+    "uuid": "^11.0.3",
     "whisper-node": "^1.1.1"
   },
   "repository": {
