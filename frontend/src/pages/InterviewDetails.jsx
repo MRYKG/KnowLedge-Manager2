@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import axiosInstance from "../utils/axios";
+import api from "../api/index.js";
 import {
   ArrowLeftIcon,
   CalendarIcon,
@@ -25,7 +25,7 @@ const InterviewDetails = () => {
   useEffect(() => {
     const fetchInterview = async () => {
       try {
-        const response = await axiosInstance.get(`/api/v1/interviews/${id}`);
+        const response = await api.get(`/api/v1/interviews/${id}`);
         setInterview(response.data.data);
         setLoading(false);
       } catch (error) {
@@ -44,7 +44,7 @@ const InterviewDetails = () => {
     
     setDownloadingPDF(true);
     try {
-      const response = await axiosInstance.get(`/api/v1/interviews/${id}/pdf`, {
+      const response = await api.get(`/api/v1/interviews/${id}/pdf`, {
         responseType: 'blob'
       });
       
@@ -100,8 +100,8 @@ const InterviewDetails = () => {
             confidenceScore: interview.communication_skills?.confidence_score,
             clarityScore: interview.language_quality?.clarity_score,
             clarityPronunciation: interview.language_quality?.clarity_score,
-            repetitionControl: interview.language_quality?.repetition_control,
-            sentenceCompletion: interview.language_quality?.sentence_completion,
+            repetitionControl: interview.language_quality?.repetition_control ?? interview.language_quality?.fluency_score ?? 5,
+            sentenceCompletion: interview.language_quality?.sentence_completion ?? interview.language_quality?.fluency_score ?? 5,
             speechRate: interview.speech_metrics?.words_per_minute
               ? Math.min(interview.speech_metrics.words_per_minute / 20, 10)
               : 7,
@@ -128,6 +128,11 @@ const InterviewDetails = () => {
           }
         : null,
   };
+
+  // Debug logging
+  console.log("Interview language_quality:", interview.language_quality);
+  console.log("Transformed repetitionControl:", transformedData.analytics?.repetitionControl);
+  console.log("Transformed sentenceCompletion:", transformedData.analytics?.sentenceCompletion);
 
   return (
     <div className="max-w-5xl mx-auto space-y-8 animate-fadeIn">

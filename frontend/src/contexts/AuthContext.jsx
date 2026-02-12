@@ -27,7 +27,6 @@ export const AuthProvider = ({ children }) => {
         console.log('Token found in URL, saving to localStorage');
         token = urlToken;
         localStorage.setItem('token', urlToken);
-        // Clear the token from URL without refreshing the page
         window.history.replaceState({}, document.title, window.location.pathname);
       }
 
@@ -35,17 +34,34 @@ export const AuthProvider = ({ children }) => {
       
       if (token) {
         try {
-          // Validate token by calling the /me endpoint
-          const response = await api.get('/auth/me');
+          const response = await api.get('/api/v1/auth/me');
           if (response.data.success) {
             setUser({ token, ...response.data.data });
             console.log('User authenticated:', response.data.data.email);
           } else {
+            console.log('Token validation failed, clearing token');
             localStorage.removeItem('token');
           }
         } catch (error) {
-          console.error('Error validating token:', error);
+          console.error('Error validating token:', error.message);
           localStorage.removeItem('token');
+        }
+      } else {
+        // No access token, try to refresh using cookie
+        console.log('No access token found, attempting refresh...');
+        try {
+          const response = await api.post('/api/v1/auth/refresh');
+          const newAccessToken = response.data.data.accessToken;
+          localStorage.setItem('token', newAccessToken);
+          
+          // Get user info with new token
+          const userResponse = await api.get('/api/v1/auth/me');
+          if (userResponse.data.success) {
+            setUser({ token: newAccessToken, ...userResponse.data.data });
+            console.log('User authenticated via refresh:', userResponse.data.data.email);
+          }
+        } catch (error) {
+          console.log('No valid refresh token, user needs to login');
         }
       }
       setLoading(false);
@@ -65,7 +81,7 @@ export const AuthProvider = ({ children }) => {
 
   const logout = async () => {
     try {
-      await api.post('/auth/logout');
+      await api.post('/api/v1/auth/logout');
     } catch (error) {
       console.error('Error during logout:', error);
     } finally {
@@ -73,6 +89,32 @@ export const AuthProvider = ({ children }) => {
       localStorage.removeItem('token');
     }
   };
+
+  // Handle token refresh events from API interceptor
+  useEffect(() => {
+    const handleTokenRefreshed = (event) => {
+      const { token } = event.detail;
+      console.log('Token refreshed, updating localStorage and user state');
+      localStorage.setItem('token', token);
+      if (user) {
+        setUser({ ...user, token });
+      }
+    };
+
+    const handleLogoutRequired = () => {
+      console.log('Logout required, clearing auth state');
+      setUser(null);
+      localStorage.removeItem('token');
+    };
+
+    window.addEventListener('tokenRefreshed', handleTokenRefreshed);
+    window.addEventListener('logoutRequired', handleLogoutRequired);
+
+    return () => {
+      window.removeEventListener('tokenRefreshed', handleTokenRefreshed);
+      window.removeEventListener('logoutRequired', handleLogoutRequired);
+    };
+  }, [user]);
 
   const value = {
     user,

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import api from '../api/index.js';
 import { ArrowLeftIcon } from '@heroicons/react/24/outline';
 
 const AIInterviewDetails = () => {
@@ -15,7 +15,7 @@ const AIInterviewDetails = () => {
 
     const fetchSession = async () => {
         try {
-            const response = await axios.get(`http://localhost:3000/api/v1/ai-interviewer/sessions/${id}`);
+            const response = await api.get(`/api/v1/ai-interviewer/sessions/${id}`);
             setSession(response.data.data);
         } catch (error) {
             console.error('Error fetching session:', error);

@@ -77,6 +77,8 @@ const interviewSchema = new mongoose.Schema({
     grammar_score: Number,
     clarity_score: Number,
     fluency_score: Number,
+    repetition_control: Number,
+    sentence_completion: Number,
     incorrect_or_awkward_phrases: [String]
   },
   communication_skills: {

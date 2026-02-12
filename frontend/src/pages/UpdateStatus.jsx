@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import axios from "axios";
+import api from "../api/index.js";
 import { jwtDecode } from "jwt-decode";
 
 export default function UpdateStatus() {
@@ -20,7 +20,7 @@ export default function UpdateStatus() {
   useEffect(() => {
     const fetchTask = async () => {
       try {
-        const res = await axios.get(`/api/v1/tasks/${taskId}`);
+        const res = await api.get(`/api/v1/tasks/${taskId}`);
         const taskData = res.data.data;
         const ai = taskData.actionItems.find(
           (a) => a.owner === owner && a.taskTitle === actionItem
@@ -41,7 +41,7 @@ export default function UpdateStatus() {
     e.preventDefault();
     try {
       setMessage("");
-      let res = await axios.put("/api/v1/tasks/update-status", {
+      let res = await api.put("/api/v1/tasks/update-status", {
         taskId,
         owner,
         actionItem,

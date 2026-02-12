@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import axiosInstance from '../utils/axios';
+import api from '../api/index.js';
 import {
   DocumentTextIcon,
   EyeIcon,
@@ -24,7 +24,7 @@ const Transcripts = () => {
 
   const fetchTranscripts = async (page = 1) => {
     try {
-      const response = await axiosInstance.get(`/api/v1/transcripts?page=${page}&limit=10`);
+      const response = await api.get(`/api/v1/transcripts?page=${page}&limit=10`);
       setTranscripts(response.data.data?.transcripts || []);
       setPagination(response.data.data?.pagination || {});
       setLoading(false);
@@ -36,7 +36,7 @@ const Transcripts = () => {
 
   const fetchTranscriptDetails = async (id) => {
     try {
-      const response = await axiosInstance.get(`/api/v1/transcripts/${id}`);
+      const response = await api.get(`/api/v1/transcripts/${id}`);
       setSelectedTranscript(response.data.data);
     } catch (error) {
       console.error('Error fetching transcript details:', error);

@@ -114,10 +114,29 @@ export const processUploadedVideo = asyncHandler(async (req, res) => {
     let scoring = null;
     try {
       scoring = await scoreInterview(transcriptText);
+      
+      // CRITICAL FIX: Ensure repetition_control and sentence_completion always have values
+      if (scoring && scoring.language_quality) {
+        if (scoring.language_quality.repetition_control === undefined || scoring.language_quality.repetition_control === null) {
+          scoring.language_quality.repetition_control = scoring.language_quality.fluency_score || 5;
+          console.log("⚠️ repetition_control was missing, set to:", scoring.language_quality.repetition_control);
+        }
+        if (scoring.language_quality.sentence_completion === undefined || scoring.language_quality.sentence_completion === null) {
+          scoring.language_quality.sentence_completion = scoring.language_quality.fluency_score || 5;
+          console.log("⚠️ sentence_completion was missing, set to:", scoring.language_quality.sentence_completion);
+        }
+      }
     } catch (scoringError) {
       scoring = {
         overall_communication_score: 0,
         summary: { verdict: "Scoring failed", strengths: [], primary_issues: [] },
+        language_quality: {
+          grammar_score: 0,
+          clarity_score: 0,
+          fluency_score: 0,
+          repetition_control: 0,
+          sentence_completion: 0
+        }
       };
     }
 
@@ -137,6 +156,11 @@ export const processUploadedVideo = asyncHandler(async (req, res) => {
       },
       { new: true }
     );
+
+    console.log("✅ Interview updated with scoring");
+    console.log("📊 Language Quality saved:", updatedInterview.language_quality);
+    console.log("🔍 repetition_control:", updatedInterview.language_quality?.repetition_control);
+    console.log("🔍 sentence_completion:", updatedInterview.language_quality?.sentence_completion);
 
     res.status(200).json(
       new ApiResponse(
