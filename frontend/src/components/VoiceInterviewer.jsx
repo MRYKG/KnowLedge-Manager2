@@ -1,4 +1,4 @@
-import axios from 'axios';
+import api from '../api/index.js';
 import { useState, useRef } from 'react';
 
 const VoiceInterviewer = () => {
@@ -47,14 +47,14 @@ const VoiceInterviewer = () => {
       formData.append('audio', audioBlob, 'recording.webm');
       
       // Transcribe audio
-      const { data } = await axios.post('http://localhost:3000/api/v1/speech/transcribe', formData);
+      const { data } = await api.post('/api/v1/speech/transcribe', formData);
       setTranscript(data.text);
       
       // Get AI response (replace with your AI logic)
       const aiText = 'Thank you for your response. Can you tell me more about that?';
       
       // Synthesize speech
-      const audioResponse = await axios.post('http://localhost:3000/api/v1/speech/synthesize', 
+      const audioResponse = await api.post('/api/v1/speech/synthesize', 
         { text: aiText },
         { responseType: 'blob' }
       );

@@ -3,6 +3,7 @@ import ApiError from "../utils/ApiError.js";
 import ApiResponse from "../utils/ApiResponse.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import axios from "axios";
+import { generateAccessToken, generateRefreshToken, verifyRefreshToken, revokeRefreshToken, revokeAllUserTokens } from '../utils/jwtUtils.js';
 
 // Generate Google OAuth URL
 export const googleAuthUrl = asyncHandler(async (req, res) => {
@@ -43,6 +44,7 @@ export const googleAuthCallback = asyncHandler(async (req, res) => {
     "https://oauth2.googleapis.com/token",
     authCredentials
   );
+  console.log("Token response:", tokenResponse.data);
   const tokenData = tokenResponse.data;
   //   console.log(tokenData);
   const accessToken = tokenData.access_token;
@@ -79,21 +81,54 @@ export const googleAuthCallback = asyncHandler(async (req, res) => {
   user.refreshToken = refreshToken;
   user.googleDriveAccessToken = accessToken; // Store Google Drive access token
   await user.save();
-  const accessTokenJWT = user.generateAccessToken();
-  res.cookie("refreshToken", refreshToken, {
+  const accessTokenJWT = generateAccessToken(user._id);
+  const refreshTokenJWT = await generateRefreshToken(user._id);
+  
+  res.cookie("refreshToken", refreshTokenJWT, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "Strict",
     maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
   });
-  // Redirect to frontend with token
+  
   const frontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
   res.redirect(`${frontendUrl}?token=${accessTokenJWT}`);
 });
 
+// Refresh access token
+export const refreshAccessToken = asyncHandler(async (req, res) => {
+  const refreshToken = req.cookies.refreshToken;
+  
+  if (!refreshToken) {
+    throw new ApiError(401, "Refresh token required");
+  }
+
+  try {
+    const decoded = await verifyRefreshToken(refreshToken);
+    
+    // Revoke old refresh token (token rotation)
+    await revokeRefreshToken(refreshToken);
+    
+    // Generate new tokens
+    const newAccessToken = generateAccessToken(decoded.userId);
+    const newRefreshToken = await generateRefreshToken(decoded.userId);
+    
+    res.cookie("refreshToken", newRefreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "Strict",
+      maxAge: 7 * 24 * 60 * 60 * 1000
+    });
+    
+    res.status(200).json(new ApiResponse(200, { accessToken: newAccessToken }, "Access token refreshed"));
+  } catch (error) {
+    throw new ApiError(401, error.message);
+  }
+});
+
 // Get current user profile
 export const getCurrentUser = asyncHandler(async (req, res) => {
-  const user = await User.findById(req.user.id).select('-password -refreshToken');
+  const user = await User.findById(req.userId).select('-password -refreshToken');
   if (!user) {
     throw new ApiError(404, "User not found");
   }
@@ -102,7 +137,7 @@ export const getCurrentUser = asyncHandler(async (req, res) => {
 
 // Get Google Drive access token for the logged-in user
 export const getGoogleDriveToken = asyncHandler(async (req, res) => {
-  const user = await User.findById(req.user.id).select('googleDriveAccessToken');
+  const user = await User.findById(req.userId).select('googleDriveAccessToken');
   if (!user || !user.googleDriveAccessToken) {
     throw new ApiError(404, "Google Drive access token not found. Please log in with Google Drive scope.");
   }
@@ -111,17 +146,16 @@ export const getGoogleDriveToken = asyncHandler(async (req, res) => {
 
 // Logout user
 export const logout = asyncHandler(async (req, res) => {
-  await User.findByIdAndUpdate(
-    req.user.id,
-    {
-      $unset: {
-        refreshToken: 1
-      }
-    },
-    {
-      new: true
-    }
-  );
+  const refreshToken = req.cookies.refreshToken;
+  
+  if (refreshToken) {
+    await revokeRefreshToken(refreshToken);
+  }
+  
+  // Optionally revoke all user tokens
+  if (req.userId) {
+    await revokeAllUserTokens(req.userId);
+  }
 
   const options = {
     httpOnly: true,

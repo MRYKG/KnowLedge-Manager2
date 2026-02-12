@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import axiosInstance from '../utils/axios';
+import api from '../api/index.js';
 import { 
   CheckCircleIcon, 
   ClockIcon, 
@@ -20,7 +20,7 @@ const Tasks = () => {
 
   const fetchTasks = async () => {
     try {
-      const response = await axiosInstance.get('/api/v1/tasks');
+      const response = await api.get('/api/v1/tasks');
       setTasks(response.data.data || []);
       setLoading(false);
     } catch (error) {
@@ -34,7 +34,7 @@ const Tasks = () => {
       const task = tasks.find(t => t._id === taskId);
       const actionItem = task.actionItems[actionItemIndex];
       
-      await axiosInstance.put('/api/v1/tasks/update-status', {
+      await api.put('/api/v1/tasks/update-status', {
         taskId,
         owner: actionItem.owner,
         actionItem: actionItem.taskTitle,

@@ -34,8 +34,10 @@ router.post('/transcribe', upload.single('audio'), async (req, res) => {
   }
 });
 
-// TTS endpoint using ElevenLabs API
+// TTS endpoint using ElevenLabs API - OPTIMIZED
 router.post('/synthesize', async (req, res) => {
+  const ttsStartTime = Date.now();
+  
   try {
     const { text } = req.body;
     
@@ -48,14 +50,14 @@ router.post('/synthesize', async (req, res) => {
       return res.status(500).json({ error: 'ElevenLabs API key not configured' });
     }
     
-    console.log('Calling ElevenLabs TTS API...');
-    
+    // OPTIMIZATION: Use faster turbo model
     const audio = await elevenlabs.textToSpeech.convert(
-      'JBFqnCBsd6RMkjVDRZzb', // George voice
+      'JBFqnCBsd6RMkjVDRZzb',
       {
         text: text,
-        model_id: 'eleven_multilingual_v2',
-        output_format: 'mp3_44100_128'
+        model_id: 'eleven_turbo_v2_5', // OPTIMIZED: Faster model
+        output_format: 'mp3_22050_32', // OPTIMIZED: Lower quality for speed
+        optimize_streaming_latency: 4 // OPTIMIZED: Max streaming optimization
       }
     );
     
@@ -66,14 +68,18 @@ router.post('/synthesize', async (req, res) => {
     }
     const buffer = Buffer.concat(chunks);
     
+    const ttsLatency = Date.now() - ttsStartTime;
+    console.log(`[PERF] TTS generation: ${ttsLatency}ms`);
+    
     res.set('Content-Type', 'audio/mpeg');
     res.send(buffer);
   } catch (err) {
     console.error('TTS Error:', err.message);
+    // OPTIMIZATION: Fail gracefully, don't block conversation
     res.status(500).json({ 
       error: 'TTS service failed', 
       details: err.message,
-      hint: 'Check if ELEVEN_API_KEY is valid and has credits'
+      fallback: true
     });
   }
 });

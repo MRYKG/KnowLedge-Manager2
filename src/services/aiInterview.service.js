@@ -45,38 +45,51 @@ If you are ready, let's begin.`;
 };
 
 export const handleTurn = async (sessionId, candidateText) => {
+    const turnStartTime = Date.now();
+    console.log('[PERF] Backend turn started');
+    
     try {
         const session = await LiveSession.findById(sessionId);
         if (!session) throw new Error("Session not found");
         if (session.status === 'COMPLETED') throw new Error("Session already completed");
 
-        // 1. Save candidate response
-        session.history.push({
-            role: 'user',
-            content: candidateText,
-            timestamp: new Date()
-        });
+        // OPTIMIZATION: Fire-and-forget DB write (non-blocking)
+        const dbWritePromise = (async () => {
+            session.history.push({
+                role: 'user',
+                content: candidateText,
+                timestamp: new Date()
+            });
+            session.status = 'PROCESSING';
+            await session.save();
+        })().catch(err => console.error('DB write error:', err));
 
-        session.status = 'PROCESSING';
-        await session.save();
-
-        // 2. Check time
+        // Check time
         const elapsedMinutes = (new Date() - new Date(session.startTime)) / 60000;
         if (elapsedMinutes >= session.durationMinutes) {
+            await dbWritePromise; // Wait for DB before ending
             return await endSession(sessionId);
         }
 
-        // 3. Generate Next Question with LLM
-        const nextQuestion = await generateNextQuestion(session);
+        // OPTIMIZATION: Generate question in parallel with DB write
+        const llmStartTime = Date.now();
+        const nextQuestion = await generateNextQuestion(session, candidateText);
+        const llmLatency = Date.now() - llmStartTime;
+        console.log(`[PERF] LLM latency: ${llmLatency}ms`);
 
+        // Wait for DB write to complete before saving new question
+        await dbWritePromise;
+        
         session.history.push({
             role: 'ai',
             content: nextQuestion,
             timestamp: new Date()
         });
-
         session.status = 'AI_SPEAKING';
         await session.save();
+        
+        const totalLatency = Date.now() - turnStartTime;
+        console.log(`[PERF] Total backend turn: ${totalLatency}ms`);
 
         return { sessionId: session._id, message: nextQuestion, status: session.status };
     } catch (error) {
@@ -111,6 +124,20 @@ Have a great day.`;
         const scoreResult = await scoreInterview(fullTranscript, session.candidateName);
         
         console.log('Score Result:', JSON.stringify(scoreResult, null, 2));
+        console.log('🔍 LLM returned repetition_control:', scoreResult.language_quality?.repetition_control);
+        console.log('🔍 LLM returned sentence_completion:', scoreResult.language_quality?.sentence_completion);
+        
+        // CRITICAL FIX: Ensure repetition_control and sentence_completion always have values
+        if (scoreResult && scoreResult.language_quality) {
+          if (scoreResult.language_quality.repetition_control === undefined || scoreResult.language_quality.repetition_control === null) {
+            scoreResult.language_quality.repetition_control = scoreResult.language_quality.fluency_score || 5;
+            console.log("⚠️ repetition_control was missing, set to:", scoreResult.language_quality.repetition_control);
+          }
+          if (scoreResult.language_quality.sentence_completion === undefined || scoreResult.language_quality.sentence_completion === null) {
+            scoreResult.language_quality.sentence_completion = scoreResult.language_quality.fluency_score || 5;
+            console.log("⚠️ sentence_completion was missing, set to:", scoreResult.language_quality.sentence_completion);
+          }
+        }
         
         // Ensure all scores have default values if missing
         const language_quality = scoreResult.language_quality || {};
@@ -152,79 +179,56 @@ Have a great day.`;
     }
 };
 
-const generateNextQuestion = async (session) => {
+const generateNextQuestion = async (session, lastResponse = '') => {
     try {
         const questionCount = session.history.filter(h => h.role === 'ai').length;
         
-        // First question after intro - ask an opening question
+        // First question after intro
         if (questionCount === 1) {
             return getFirstQuestion(session.level, session.role);
         }
         
-        const historyText = session.history.map(h => `${h.role === 'ai' ? 'Alex' : 'Candidate'}: ${h.content}`).join('\n');
-        const lastCandidateResponse = session.history.filter(h => h.role === 'user').slice(-1)[0]?.content || '';
-        
-        // Extract all previously asked questions
-        const previousQuestions = session.history
-            .filter(h => h.role === 'ai')
-            .map(h => h.content)
-            .join('\n');
-
-        // Level-specific guidance
+        // OPTIMIZATION: Minimal prompt for speed
+        const lastCandidateResponse = lastResponse || session.history.filter(h => h.role === 'user').slice(-1)[0]?.content || '';
         const levelGuidance = getLevelGuidance(session.level);
 
-        const prompt = `You are Alex, a professional corporate interviewer conducting a communication assessment.
-Role: ${session.role}
+        // OPTIMIZED: Shorter prompt, only last 2 exchanges for context
+        const recentHistory = session.history.slice(-4).map(h => 
+            `${h.role === 'ai' ? 'Alex' : 'Candidate'}: ${h.content}`
+        ).join('\n');
+
+        const prompt = `You are Alex, a professional interviewer.
 Level: ${session.level}
-Experience: ${session.experience || 'N/A'}
-Question Number: ${questionCount}
+${levelGuidance}
 
-Level Guidance: ${levelGuidance}
+Last answer: "${lastCandidateResponse}"
 
-Candidate's Last Response:
-"${lastCandidateResponse}"
+Recent context:
+${recentHistory}
 
-Full Conversation History:
-${historyText}
+Generate ONE follow-up question (1-2 sentences). No preamble.`;
 
-PREVIOUSLY ASKED QUESTIONS (DO NOT REPEAT):
-${previousQuestions}
-
-Task: Generate ONE complete follow-up interview question based on the candidate's last response.
-Rules:
-- CRITICAL: Ask a follow-up question related to their last answer OR explore a new relevant topic
-- IMPORTANT: Generate a COMPLETE question, not a partial one
-- Adjust difficulty based on the level guidance above
-- Do NOT repeat any previously asked questions
-- Keep it professional and conversational
-- Question should be 1-2 sentences max
-- Do NOT include preambles like "Great", "Okay", "I see"
-- Output ONLY the complete question
-
-Generate a complete interview question:`;
-
-        const res = await genAI.models.generateContent({ 
-            model: "gemini-2.5-flash",
-            contents: [{ role: "user", parts: [{ text: prompt }] }],
+        const model = genAI.getGenerativeModel({ 
+            model: "gemini-1.5-flash",
             generationConfig: {
-                temperature: 0.8,
+                temperature: 0.7,
                 topP: 0.9,
                 topK: 40,
-                maxOutputTokens: 250,
+                maxOutputTokens: 150,
             }
         });
         
-        const result = res.candidates[0].content.parts[0].text;
-        const text = result.trim().replace(/^"|"$/g, '');
+        const result = await model.generateContent(prompt);
+        const text = result.response.text().trim().replace(/^"|"/g, '');
         
         if (!text || text.trim() === '') {
             throw new Error('Empty response from AI');
         }
         
-        console.log('Generated question:', text);
         return text;
     } catch (error) {
         console.error('generateNextQuestion error:', error.message);
+        // OPTIMIZATION: Fast fallback
         return getFallbackQuestion(session.level, session.history.filter(h => h.role === 'ai').length);
     }
 };

@@ -311,6 +311,8 @@ OBJECTIVE AUDIO METRICS TO MEASURE:
 - Identify pauses by HEARING silence duration
 - Note repeated phrases by HEARING repetition
 - Assess tone quality by LISTENING to voice
+- Assess repetition control (0-10): How well does the candidate avoid repeating words/phrases unnecessarily?
+- Assess sentence completion (0-10): Does the candidate finish sentences clearly without trailing off?
 
 CONSISTENCY CHECK:
 - If you HEAR the SAME audio again, you MUST give the SAME scores
@@ -348,6 +350,8 @@ RETURN JSON IN EXACTLY THIS FORMAT:
     "grammar_score": number,
     "clarity_score": number,
     "fluency_score": number,
+    "repetition_control": number,
+    "sentence_completion": number,
     "incorrect_or_awkward_phrases": [string]
   },
   "communication_skills": {
@@ -388,6 +392,7 @@ const parseResponse = (rawText) => {
     
     const result = JSON.parse(cleanText);
     console.log("JSON parsed successfully");
+    console.log("Language quality fields:", result.language_quality);
     return result;
   } catch (parseError) {
     console.error("JSON parse error:", parseError);

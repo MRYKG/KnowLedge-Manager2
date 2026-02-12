@@ -35,6 +35,8 @@ const ActivitiesList = ({ onSelectTranscript }) => {
                 clarityScore: interview.language_quality?.clarity_score,
                 // Speech & Fluency metrics
                 clarityPronunciation: interview.language_quality?.clarity_score,
+                repetitionControl: interview.language_quality?.repetition_control ?? interview.language_quality?.fluency_score ?? 5,
+                sentenceCompletion: interview.language_quality?.sentence_completion ?? interview.language_quality?.fluency_score ?? 5,
                 speechRate: interview.speech_metrics?.words_per_minute ? Math.min(interview.speech_metrics.words_per_minute / 20, 10) : 7,
                 volumeConsistency: interview.communication_skills?.confidence_score,
                 voiceModulation: interview.communication_skills?.engagement_score,

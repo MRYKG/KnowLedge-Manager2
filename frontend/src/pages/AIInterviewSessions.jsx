@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import api from '../api/index.js';
 
 const AIInterviewSessions = () => {
     const [sessions, setSessions] = useState([]);
@@ -13,7 +13,7 @@ const AIInterviewSessions = () => {
 
     const fetchSessions = async () => {
         try {
-            const response = await axios.get('http://localhost:3000/api/v1/ai-interviewer/sessions');
+            const response = await api.get('/api/v1/ai-interviewer/sessions');
             setSessions(response.data.data);
         } catch (error) {
             console.error('Error fetching sessions:', error);
