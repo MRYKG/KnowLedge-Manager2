@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import axiosInstance from '../utils/axios';
+import api from '../api/index.js';
 import {
     ChartBarIcon,
     MicrophoneIcon,
@@ -22,7 +22,7 @@ const CommunicationDashboard = () => {
 
     const fetchDashboardData = async () => {
         try {
-            const response = await axiosInstance.get('/api/v1/transcripts?limit=100'); // Fetch more transcripts for selection
+            const response = await api.get('/api/v1/transcripts?limit=100'); // Fetch more transcripts for selection
             const transcriptsData = response.data.data?.transcripts || [];
             setTranscripts(transcriptsData);
 

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useInterview } from '../contexts/InterviewContext';
-import axiosInstance from '../utils/axios';
+import api from '../api/index.js';
 import {
   VideoCameraIcon,
   EyeIcon,
@@ -154,7 +154,7 @@ const Dashboard = () => {
     
     // Convert HTML to PDF using backend service
     try {
-      const response = await axiosInstance.post('/api/v1/interviews/generate-bulk-pdf', {
+      const response = await api.post('/api/v1/interviews/generate-bulk-pdf', {
         htmlContent,
         filename: `interview-report-${new Date().toISOString().split('T')[0]}.pdf`
       }, {
@@ -179,7 +179,7 @@ const Dashboard = () => {
   const downloadIndividualPDF = async (interviewId, candidateName) => {
     setDownloadingPDF(prev => ({ ...prev, [interviewId]: true }));
     try {
-      const response = await axiosInstance.get(`/api/v1/interviews/${interviewId}/pdf`, {
+      const response = await api.get(`/api/v1/interviews/${interviewId}/pdf`, {
         responseType: 'blob'
       });
       

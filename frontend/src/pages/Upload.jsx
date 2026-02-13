@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import axiosInstance from "../utils/axios";
+import api from "../api/index.js";
 import { useAuth } from "../contexts/AuthContext";
 import { useInterview } from "../contexts/InterviewContext";
 import {
@@ -63,7 +63,7 @@ const Upload = () => {
   useEffect(() => {
     const fetchLatestAnalysis = async () => {
       try {
-        const response = await axiosInstance.get(
+        const response = await api.get(
           "/api/v1/transcripts?limit=10",
         );
         const transcripts = response.data.data?.transcripts || [];
@@ -145,7 +145,7 @@ const Upload = () => {
         const statusChecks = await Promise.all(
           interviewIds.map(async (id) => {
             try {
-              const response = await axiosInstance.get(`/api/v1/interviews/${id}`);
+              const response = await api.get(`/api/v1/interviews/${id}`);
               const status = response.data.data.status;
               return status === 'scored' || status === 'completed';
             } catch (error) {
@@ -207,7 +207,7 @@ const Upload = () => {
     try {
       const endpoint =
         files.length === 1 ? "/api/v1/audio/file" : "/api/v1/audio/files";
-      const response = await axiosInstance.post(endpoint, formData, {
+      const response = await api.post(endpoint, formData, {
         headers: { "Content-Type": "multipart/form-data" },
         onUploadProgress: (progressEvent) => {
           const percentCompleted = Math.round(
@@ -243,6 +243,8 @@ const Upload = () => {
                   interview.communication_skills?.confidence_score,
                 clarityScore: interview.language_quality?.clarity_score,
                 clarityPronunciation: interview.language_quality?.clarity_score,
+                repetitionControl: interview.language_quality?.repetition_control ?? interview.language_quality?.fluency_score ?? 5,
+                sentenceCompletion: interview.language_quality?.sentence_completion ?? interview.language_quality?.fluency_score ?? 5,
                 speechRate: interview.speech_metrics?.words_per_minute
                   ? Math.min(interview.speech_metrics.words_per_minute / 20, 10)
                   : 7,
@@ -293,7 +295,7 @@ const Upload = () => {
             const completedResults = await Promise.all(
               uploadedInterviews.map(async (interview) => {
                 try {
-                  const response = await axiosInstance.get(`/api/v1/interviews/${interview._id}`);
+                  const response = await api.get(`/api/v1/interviews/${interview._id}`);
                   const completedInterview = response.data.data;
                   
                   // Update the interview in context
@@ -319,6 +321,8 @@ const Upload = () => {
                         confidenceScore: completedInterview.communication_skills?.confidence_score,
                         clarityScore: completedInterview.language_quality?.clarity_score,
                         clarityPronunciation: completedInterview.language_quality?.clarity_score,
+                        repetitionControl: completedInterview.language_quality?.repetition_control ?? completedInterview.language_quality?.fluency_score ?? 5,
+                        sentenceCompletion: completedInterview.language_quality?.sentence_completion ?? completedInterview.language_quality?.fluency_score ?? 5,
                         speechRate: completedInterview.speech_metrics?.words_per_minute
                           ? Math.min(completedInterview.speech_metrics.words_per_minute / 20, 10)
                           : 7,

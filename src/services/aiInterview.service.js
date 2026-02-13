@@ -1,11 +1,13 @@
 import { LiveSession } from '../models/LiveSession.js';
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { GoogleGenAI } from "@google/genai";
 import { config } from '../config/config.js';
 import { scoreInterview } from './interviewScoring.services.js';
 import { Interview } from '../models/interview.models.js';
 import mongoose from 'mongoose';
 
-const genAI = new GoogleGenerativeAI(config.GOOGLE_GENAI_API_KEY);
+const genAI = new GoogleGenAI({
+    apiKey: config.GOOGLE_GENAI_API_KEY
+});
 
 export const startSession = async (data) => {
     const { candidateName, role, level, experience, duration } = data;
@@ -21,12 +23,11 @@ export const startSession = async (data) => {
         history: []
     });
 
-    // Generate opening script
-    const openingScript = `Hello ${candidateName},
-My name is Alex, and I will be conducting your communication assessment today.
+    // Generate opening script with natural pauses
+    const openingScript = `Hello ${candidateName}. My name is Alex, and I will be conducting your communication assessment today.
 
-This interview will last approximately ${duration} minutes.
-I will ask you a series of questions one at a time.
+This interview will last approximately ${duration} minutes. I will ask you a series of questions one at a time.
+
 Please answer naturally, as you would in a real workplace conversation.
 
 If you are ready, let's begin.`;
@@ -44,38 +45,51 @@ If you are ready, let's begin.`;
 };
 
 export const handleTurn = async (sessionId, candidateText) => {
+    const turnStartTime = Date.now();
+    console.log('[PERF] Backend turn started');
+    
     try {
         const session = await LiveSession.findById(sessionId);
         if (!session) throw new Error("Session not found");
         if (session.status === 'COMPLETED') throw new Error("Session already completed");
 
-        // 1. Save candidate response
-        session.history.push({
-            role: 'user',
-            content: candidateText,
-            timestamp: new Date()
-        });
+        // OPTIMIZATION: Fire-and-forget DB write (non-blocking)
+        const dbWritePromise = (async () => {
+            session.history.push({
+                role: 'user',
+                content: candidateText,
+                timestamp: new Date()
+            });
+            session.status = 'PROCESSING';
+            await session.save();
+        })().catch(err => console.error('DB write error:', err));
 
-        session.status = 'PROCESSING';
-        await session.save();
-
-        // 2. Check time
+        // Check time
         const elapsedMinutes = (new Date() - new Date(session.startTime)) / 60000;
         if (elapsedMinutes >= session.durationMinutes) {
+            await dbWritePromise; // Wait for DB before ending
             return await endSession(sessionId);
         }
 
-        // 3. Generate Next Question with LLM
-        const nextQuestion = await generateNextQuestion(session);
+        // OPTIMIZATION: Generate question in parallel with DB write
+        const llmStartTime = Date.now();
+        const nextQuestion = await generateNextQuestion(session, candidateText);
+        const llmLatency = Date.now() - llmStartTime;
+        console.log(`[PERF] LLM latency: ${llmLatency}ms`);
 
+        // Wait for DB write to complete before saving new question
+        await dbWritePromise;
+        
         session.history.push({
             role: 'ai',
             content: nextQuestion,
             timestamp: new Date()
         });
-
         session.status = 'AI_SPEAKING';
         await session.save();
+        
+        const totalLatency = Date.now() - turnStartTime;
+        console.log(`[PERF] Total backend turn: ${totalLatency}ms`);
 
         return { sessionId: session._id, message: nextQuestion, status: session.status };
     } catch (error) {
@@ -108,6 +122,27 @@ Have a great day.`;
 
     try {
         const scoreResult = await scoreInterview(fullTranscript, session.candidateName);
+        
+        console.log('Score Result:', JSON.stringify(scoreResult, null, 2));
+        console.log('🔍 LLM returned repetition_control:', scoreResult.language_quality?.repetition_control);
+        console.log('🔍 LLM returned sentence_completion:', scoreResult.language_quality?.sentence_completion);
+        
+        // CRITICAL FIX: Ensure repetition_control and sentence_completion always have values
+        if (scoreResult && scoreResult.language_quality) {
+          if (scoreResult.language_quality.repetition_control === undefined || scoreResult.language_quality.repetition_control === null) {
+            scoreResult.language_quality.repetition_control = scoreResult.language_quality.fluency_score || 5;
+            console.log("⚠️ repetition_control was missing, set to:", scoreResult.language_quality.repetition_control);
+          }
+          if (scoreResult.language_quality.sentence_completion === undefined || scoreResult.language_quality.sentence_completion === null) {
+            scoreResult.language_quality.sentence_completion = scoreResult.language_quality.fluency_score || 5;
+            console.log("⚠️ sentence_completion was missing, set to:", scoreResult.language_quality.sentence_completion);
+          }
+        }
+        
+        // Ensure all scores have default values if missing
+        const language_quality = scoreResult.language_quality || {};
+        const speech_metrics = scoreResult.speech_metrics || {};
+        const communication_skills = scoreResult.communication_skills || {};
         
         // Create Interview record for dashboard
         const interview = new Interview({
@@ -144,74 +179,124 @@ Have a great day.`;
     }
 };
 
-const generateNextQuestion = async (session) => {
+const generateNextQuestion = async (session, lastResponse = '') => {
     try {
-        const historyText = session.history.map(h => `${h.role === 'ai' ? 'Alex' : 'Candidate'}: ${h.content}`).join('\n');
         const questionCount = session.history.filter(h => h.role === 'ai').length;
         
-        // Extract all previously asked questions
-        const previousQuestions = session.history
-            .filter(h => h.role === 'ai')
-            .map(h => h.content)
-            .join('\n');
+        // First question after intro
+        if (questionCount === 1) {
+            return getFirstQuestion(session.level, session.role);
+        }
+        
+        // OPTIMIZATION: Minimal prompt for speed
+        const lastCandidateResponse = lastResponse || session.history.filter(h => h.role === 'user').slice(-1)[0]?.content || '';
+        const levelGuidance = getLevelGuidance(session.level);
 
-        const prompt = `You are Alex, a professional corporate interviewer conducting a communication assessment.
-Role: ${session.role}
+        // OPTIMIZED: Shorter prompt, only last 2 exchanges for context
+        const recentHistory = session.history.slice(-4).map(h => 
+            `${h.role === 'ai' ? 'Alex' : 'Candidate'}: ${h.content}`
+        ).join('\n');
+
+        const prompt = `You are Alex, a professional interviewer.
 Level: ${session.level}
-Experience: ${session.experience || 'N/A'}
-Question Number: ${questionCount}
+${levelGuidance}
 
-Conversation History:
-${historyText}
+Last answer: "${lastCandidateResponse}"
 
-PREVIOUSLY ASKED QUESTIONS (DO NOT REPEAT ANY OF THESE):
-${previousQuestions}
+Recent context:
+${recentHistory}
 
-Task: Generate ONE completely NEW interview question that has NEVER been asked before.
-Rules:
-- CRITICAL: The question MUST be 100% different from all previously asked questions
-- Do NOT ask about topics already covered
-- Ask about: teamwork, problem-solving, conflict resolution, leadership, communication style, work challenges, adaptability, decision-making, or professional growth
-- Keep it professional and conversational
-- Question should be 1-2 sentences max
-- Do NOT include any preamble like "Great" or "Okay"
-- Just output the question directly
-
-New Unique Question:`;
+Generate ONE follow-up question (1-2 sentences). No preamble.`;
 
         const model = genAI.getGenerativeModel({ 
             model: "gemini-1.5-flash",
             generationConfig: {
-                temperature: 1.0,
-                topP: 0.95,
-                topK: 64,
-                maxOutputTokens: 100,
+                temperature: 0.7,
+                topP: 0.9,
+                topK: 40,
+                maxOutputTokens: 150,
             }
         });
         
         const result = await model.generateContent(prompt);
-        const text = result.response.text().trim();
+        const text = result.response.text().trim().replace(/^"|"/g, '');
         
         if (!text || text.trim() === '') {
             throw new Error('Empty response from AI');
         }
         
-        console.log('Generated question:', text);
         return text;
     } catch (error) {
         console.error('generateNextQuestion error:', error.message);
-        // Diverse fallback questions
-        const fallbacks = [
+        // OPTIMIZATION: Fast fallback
+        return getFallbackQuestion(session.level, session.history.filter(h => h.role === 'ai').length);
+    }
+};
+
+const getLevelGuidance = (level) => {
+    const guidance = {
+        'Junior': 'Ask simple, straightforward questions about basic work scenarios, learning experiences, and teamwork. Focus on willingness to learn and basic communication skills.',
+        'Mid-Senior': 'Ask moderate complexity questions about handling responsibilities, problem-solving, and collaboration. Expect examples of independent work and some leadership.',
+        'Senior': 'Ask challenging questions about strategic thinking, complex problem-solving, leadership, and mentoring. Expect detailed examples with measurable impact.',
+        'Executive': 'Ask high-level questions about organizational leadership, strategic decision-making, change management, and business impact. Expect vision and influence examples.'
+    };
+    return guidance[level] || guidance['Mid-Senior'];
+};
+
+const getFirstQuestion = (level, role) => {
+    const questions = {
+        'Junior': [
+            "Tell me a bit about yourself and what interests you about this role.",
+            "What motivated you to apply for this position?",
+            "Can you describe a recent project or task you worked on?"
+        ],
+        'Mid-Senior': [
+            "Can you walk me through your professional background and what brings you here today?",
+            "Tell me about a significant project you've led or contributed to recently.",
+            "What aspects of this role align with your career goals?"
+        ],
+        'Senior': [
+            "I'd like to start by understanding your leadership philosophy. Can you share how you approach leading teams?",
+            "Tell me about a complex challenge you've solved that had significant business impact.",
+            "How do you balance strategic thinking with day-to-day execution in your current role?"
+        ],
+        'Executive': [
+            "I'd like to begin by understanding your leadership approach. How do you drive organizational change?",
+            "Can you describe a strategic initiative you've led that transformed your organization?",
+            "How do you build and maintain high-performing teams at scale?"
+        ]
+    };
+    const levelQuestions = questions[level] || questions['Mid-Senior'];
+    return levelQuestions[0];
+};
+
+const getFallbackQuestion = (level, questionCount) => {
+    const fallbacks = {
+        'Junior': [
+            "Tell me about a time when you had to learn something new quickly.",
+            "How do you handle feedback from your supervisor or team members?",
+            "Describe a situation where you worked with others to complete a task.",
+            "What do you do when you don't know how to solve a problem?"
+        ],
+        'Mid-Senior': [
             "Can you describe a challenging project where you had to collaborate with multiple stakeholders?",
             "Tell me about a time when you had to make a difficult decision with limited information.",
             "How do you approach learning new skills or technologies in your field?",
-            "Describe a situation where you had to manage conflicting priorities.",
-            "What strategies do you use to maintain work-life balance during busy periods?",
-            "Can you share an example of how you've mentored or helped a colleague?",
-            "Tell me about a time when you received constructive criticism and how you handled it.",
-            "How do you stay motivated when working on long-term projects?"
-        ];
-        const questionCount = session.history.filter(h => h.role === 'ai').length;
-        return fallbacks[questionCount % fallbacks.length];
-    }
+            "Describe a situation where you had to manage conflicting priorities."
+        ],
+        'Senior': [
+            "Tell me about a time when you had to influence others without direct authority.",
+            "How do you approach mentoring and developing team members?",
+            "Describe a situation where you had to drive change in your organization.",
+            "Can you share an example of how you've handled a significant setback?"
+        ],
+        'Executive': [
+            "How do you align diverse stakeholders around a common vision?",
+            "Tell me about a time when you had to make a high-stakes decision with incomplete information.",
+            "How do you build and sustain organizational culture at scale?",
+            "Describe your approach to balancing short-term results with long-term strategy."
+        ]
+    };
+    const levelFallbacks = fallbacks[level] || fallbacks['Mid-Senior'];
+    return levelFallbacks[questionCount % levelFallbacks.length];
 };

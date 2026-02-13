@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import axios from 'axios';
+import api from '../api/index.js';
 
 // Configuration - Uses Vite proxy
 const BACKEND_URL = '/api/v1/ai-interviewer';
@@ -41,7 +41,27 @@ export const useConversation = () => {
             };
 
             recognition.onerror = (event) => {
-                console.error("Speech recognition error", event.error);
+                if (event.error === 'no-speech') {
+                    // Silently ignore no-speech errors - this is normal when user pauses
+                    console.log('No speech detected, waiting...');
+                } else if (event.error === 'aborted') {
+                    // Ignore aborted errors - happens during normal stop/start
+                    console.log('Recognition aborted');
+                } else {
+                    console.error("Speech recognition error", event.error);
+                }
+            };
+
+            recognition.onend = () => {
+                // Auto-restart if we're still in LISTENING mode
+                // This handles the no-speech timeout gracefully
+                if (recognitionRef.current && recognitionRef.current._shouldBeListening) {
+                    try {
+                        recognitionRef.current.start();
+                    } catch (e) {
+                        // Ignore restart errors
+                    }
+                }
             };
 
             recognitionRef.current = recognition;
@@ -55,21 +75,24 @@ export const useConversation = () => {
             audioRef.current = null;
         }
         
-        // Prevent multiple simultaneous calls
         if (isSpeakingRef.current) {
             console.log('Already speaking, skipping...');
             return;
         }
         
         isSpeakingRef.current = true;
+        setStatus('AI_SPEAKING');
+        
+        const startTime = performance.now();
         
         try {
-            setStatus('AI_SPEAKING');
-            
-            const response = await axios.post('http://localhost:3000/api/v1/speech/synthesize', 
+            const response = await api.post('/api/v1/speech/synthesize', 
                 { text },
                 { responseType: 'blob' }
             );
+            
+            const ttsLatency = performance.now() - startTime;
+            console.log(`[PERF] TTS latency: ${ttsLatency.toFixed(0)}ms`);
             
             const audioBlob = new Blob([response.data], { type: 'audio/mpeg' });
             const audioUrl = URL.createObjectURL(audioBlob);
@@ -81,8 +104,15 @@ export const useConversation = () => {
                 URL.revokeObjectURL(audioUrl);
                 audioRef.current = null;
                 isSpeakingRef.current = false;
-                setStatus('LISTENING');
-                if (onEnd) onEnd();
+                
+                // OPTIMIZED: Dynamic pause based on text length
+                const wordCount = text.split(' ').length;
+                const pauseDuration = Math.min(300 + (wordCount * 10), 800);
+                
+                setTimeout(() => {
+                    setStatus('LISTENING');
+                    if (onEnd) onEnd();
+                }, pauseDuration);
             };
             
             audio.onerror = () => {
@@ -122,8 +152,9 @@ export const useConversation = () => {
             const data = await res.json();
 
             setSessionId(data.sessionId);
+            
+            // Add message to UI and speak simultaneously
             setMessages([{ role: 'ai', text: data.message }]);
-
             speak(data.message, () => startListening(data.sessionId));
         } catch (err) {
             console.error("Failed to start interview", err);
@@ -138,6 +169,9 @@ export const useConversation = () => {
 
         if (recognitionRef.current) {
             try {
+                // Mark that we want to be listening
+                recognitionRef.current._shouldBeListening = true;
+                
                 // Check if already running before starting
                 if (!recognitionRef.current.recognizing) {
                     recognitionRef.current.start();
@@ -148,21 +182,39 @@ export const useConversation = () => {
         }
     };
 
-    // Watch for silence
+    // Watch for silence - OPTIMIZED: 1s for quick response, 3s hard stop
     useEffect(() => {
         if (status !== 'LISTENING' || !currentTranscript) return;
 
-        const timeoutId = setTimeout(() => {
-            submitResponse();
-        }, 3000); // 3 seconds silence threshold
+        // Quick trigger at 1s for faster response
+        const quickTimeoutId = setTimeout(() => {
+            if (currentTranscript.trim().length > 10) { // Only if meaningful input
+                submitResponse();
+            }
+        }, 1000);
 
-        return () => clearTimeout(timeoutId);
+        // Hard stop at 3s regardless
+        const hardStopId = setTimeout(() => {
+            submitResponse();
+        }, 3000);
+
+        return () => {
+            clearTimeout(quickTimeoutId);
+            clearTimeout(hardStopId);
+        };
     }, [currentTranscript, status]);
 
     const submitResponse = async () => {
         if (!sessionId || !currentTranscript.trim()) return;
 
-        if (recognitionRef.current) recognitionRef.current.stop();
+        const turnStartTime = performance.now();
+        console.log('[PERF] Turn started');
+
+        if (recognitionRef.current) {
+            recognitionRef.current._shouldBeListening = false;
+            recognitionRef.current.stop();
+        }
+        
         setStatus('PROCESSING');
 
         const userText = currentTranscript;
@@ -170,21 +222,29 @@ export const useConversation = () => {
         setCurrentTranscript('');
 
         try {
+            const backendStartTime = performance.now();
             const res = await fetch(`${BACKEND_URL}/turn`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ sessionId, text: userText })
             });
             const data = await res.json();
+            
+            const backendLatency = performance.now() - backendStartTime;
+            console.log(`[PERF] Backend latency: ${backendLatency.toFixed(0)}ms`);
 
             if (data.status === 'COMPLETED') {
-                setStatus('COMPLETED');
                 setMessages(prev => [...prev, { role: 'ai', text: data.message }]);
+                setStatus('COMPLETED');
                 speak(data.message);
             } else {
+                // OPTIMIZED: Show text immediately, audio follows
                 setMessages(prev => [...prev, { role: 'ai', text: data.message }]);
                 speak(data.message, () => startListening(sessionId));
             }
+            
+            const totalTurnTime = performance.now() - turnStartTime;
+            console.log(`[PERF] Total turn duration: ${totalTurnTime.toFixed(0)}ms`);
 
         } catch (err) {
             console.error("Turn processing failed", err);

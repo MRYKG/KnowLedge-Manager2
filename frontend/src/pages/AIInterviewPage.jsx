@@ -19,10 +19,10 @@ const AIInterviewPage = () => {
     const handlePermissionGranted = (granted) => {
         setPermissionsGranted(granted);
         if (granted) {
-            // Wait 2 seconds after camera/mic access, then start interview
+            // Wait 1 second after camera/mic access, then start interview
             setTimeout(() => {
                 startInterview(formData);
-            }, 2000);
+            }, 1000);
         }
     };
 
