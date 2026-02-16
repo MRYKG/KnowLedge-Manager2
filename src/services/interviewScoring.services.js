@@ -103,54 +103,52 @@ const getAnalysisPrompt = (transcript, candidateName) => {
   const candidateInfo = candidateName ? `\nCandidate Name (from filename): ${candidateName}` : '';
   
   return `
-You are an expert interview communication coach. Analyze this transcript with OBJECTIVE, CONSISTENT scoring.
+You are an expert interview communication coach. Analyze this transcript with BALANCED, FAIR scoring.
 
-CRITICAL RULES FOR CONSISTENCY:
-1. ALWAYS use the same scoring criteria for the same quality of response
+CANDIDATE CONTEXT:
+- Most candidates are Indian professionals speaking English as a second language
+- Evaluate based on COMMUNICATION EFFECTIVENESS and ANSWER CONTENT, not grammar perfection
+- Focus on: Answer Accuracy, Relevancy, Confidence, Fluency, and Sentence Completion
+
+CRITICAL RULES FOR FAIR ASSESSMENT:
+1. Prioritize CONTENT ACCURACY and ANSWER RELEVANCE over language delivery
 2. Temperature is 0 - your scores MUST be deterministic
 3. Use the rubric below EXACTLY - no subjective interpretation
 4. Same transcript = EXACT same scores every time
-5. Base scores ONLY on observable evidence in transcript
-6. Do NOT vary scores based on "feeling" - use the rubric
+5. Base scores on OBSERVABLE EVIDENCE in the answer
+6. Grammar variations in Indian English are ACCEPTABLE - do NOT penalize heavily
 
-SCORING RUBRIC (0-10 scale):
+SCORING RUBRIC (0-10 scale) - LENIENT, FAIR ASSESSMENT:
 
-FLUENCY (25% weight):
-- 9-10: Smooth, natural flow with no hesitations
-- 7-8: Mostly fluent with minor pauses
-- 5-6: Noticeable hesitations but understandable
-- 3-4: Frequent pauses, choppy delivery
-- 0-2: Very difficult to follow, constant interruptions
+ACCURACY OF ANSWER (20% weight):
+- 9-10: Answer is highly accurate, correct facts, precise information provided
+- 7-8: Mostly accurate with minor gaps or imprecisions
+- 5-6: Generally correct but missing some important details
+- 3-4: Contains gaps or some inaccuracies in information
+- 0-2: Largely inaccurate or completely incorrect answer
 
-CLARITY (20% weight):
-- 9-10: Crystal clear, well-articulated, easy to understand
-- 7-8: Clear with minor unclear moments
-- 5-6: Generally understandable but some confusion
-- 3-4: Often unclear or ambiguous
-- 0-2: Very difficult to understand
-
-CONFIDENCE (20% weight):
-- 9-10: Assertive, decisive, no self-doubt
-- 7-8: Confident with minor uncertainty
-- 5-6: Moderate confidence, some hesitation
-- 3-4: Uncertain, frequent self-correction
-- 0-2: Very uncertain, lacks conviction
-
-STRUCTURE (15% weight):
-- 9-10: Logical, organized, follows clear framework
-- 7-8: Mostly structured with minor tangents
-- 5-6: Some structure but disorganized at times
-- 3-4: Poorly organized, hard to follow
-- 0-2: No clear structure, chaotic
-
-RELEVANCE (10% weight):
-- 9-10: All points directly relevant and on-topic
+RELEVANCY (20% weight):
+- 9-10: All points directly address the question with full relevance
 - 7-8: Mostly relevant with minor tangents
-- 5-6: Some relevant points, some off-topic
-- 3-4: Often off-topic or irrelevant
+- 5-6: Generally relevant with some off-topic elements
+- 3-4: Often goes off-topic or drifts from the question
 - 0-2: Mostly irrelevant content
 
-ENGAGEMENT (10% weight):
+CONFIDENCE (20% weight):
+- 9-10: Assertive, decisive, clear conviction in answer
+- 7-8: Confident with minor uncertainty
+- 5-6: Moderate confidence, some hesitation evident
+- 3-4: Uncertain tone, frequent self-correction, hesitant
+- 0-2: Very uncertain, doubtful, lacks conviction
+
+FLUENCY & SENTENCE COMPLETION (20% weight):
+- 9-10: Smooth flow, ideas well-formed, sentences clearly completed
+- 7-8: Mostly fluent with good sentence completion, minor pauses
+- 5-6: Reasonable flow, mostly completes thoughts, some hesitations
+- 3-4: Choppy delivery, some incomplete sentences, noticeable breaks
+- 0-2: Very difficult to follow, frequent incomplete thoughts
+
+ENGAGEMENT (20% weight) - OPTIONAL:
 - 9-10: Highly engaging, enthusiastic, compelling
 - 7-8: Engaging with good energy
 - 5-6: Moderately engaging
@@ -158,15 +156,21 @@ ENGAGEMENT (10% weight):
 - 0-2: Disengaged, no energy
 
 FINAL SCORE CALCULATION:
-= (Fluency × 0.25) + (Clarity × 0.20) + (Confidence × 0.20) + (Structure × 0.15) + (Relevance × 0.10) + (Engagement × 0.10)
+= (Accuracy × 0.20) + (Relevancy × 0.20) + (Confidence × 0.20) + (Fluency/Completion × 0.20) + (Engagement × 0.20)
 
 OBJECTIVE METRICS:
-- Count filler words: um, uh, like, you know, basically, actually, etc.
+- Count filler words: um, uh, like, you know, basically, actually, etc. (but don't over-penalize)
 - Estimate words per minute (typical: 120-150 WPM)
-- Identify repeated phrases or words
-- Note grammatical errors
-- Assess repetition control (0-10): How well does the candidate avoid repeating words/phrases unnecessarily?
-- Assess sentence completion (0-10): Does the candidate finish sentences clearly without trailing off?
+- Identify repeated phrases (reasonable repetition for emphasis is ACCEPTABLE)
+- Note grammatical structure (minor grammar variations in Indian English are ACCEPTABLE)
+- Assess repetition control (0-10): Reasonable use of repetition for clarity and emphasis
+- Assess sentence completion (0-10): How clearly are thoughts/sentences completed?
+
+IMPORTANT GUIDELINES:
+- English accent variation is NORMAL and NOT penalized
+- Minor pronunciation differences are expected for non-native speakers
+- Grammar variations are ACCEPTABLE in Indian English context
+- Focus ONLY on: Content accuracy, answer relevance, confidence level, clarity of communication, and speaking flow
 
 CONSISTENCY CHECK:
 - If you see the SAME transcript again, you MUST give the SAME scores
@@ -240,83 +244,87 @@ const getAudioAnalysisPrompt = (candidateName) => {
   const candidateInfo = candidateName ? `\nCandidate Name (from filename): ${candidateName}` : '';
   
   return `
-You are an expert interview communication coach. Analyze this AUDIO recording directly with OBJECTIVE, CONSISTENT scoring.
+You are an expert interview communication coach. Analyze this AUDIO recording with BALANCED, FAIR scoring.
 
-AUDIO ANALYSIS ADVANTAGES:
-- You can HEAR tone, pitch, pace, emotion directly from voice
-- You can DETECT pauses, hesitations, filler words accurately
-- You can ASSESS confidence from voice quality and energy
-- You can EVALUATE engagement from enthusiasm and vocal variety
-- You can MEASURE speaking pace precisely
-- You can IDENTIFY pronunciation clarity
+CANDIDATE CONTEXT:
+- Most candidates are Indian professionals speaking English as a second language
+- Evaluate based on COMMUNICATION EFFECTIVENESS, not native-like accent or pronunciation
+- Focus on: Answer Accuracy, Relevancy, Confidence, Fluency, and Sentence Completion
 
-CRITICAL AUDIO-SPECIFIC RULES:
-1. Listen to the ACTUAL VOICE - tone, pace, energy, pauses
-2. Count filler words by HEARING them (um, uh, like, you know)
-3. Detect confidence from voice strength and steadiness
-4. Measure fluency from actual speech flow and pauses
-5. Assess engagement from vocal energy and enthusiasm
-6. Be CONSISTENT - same audio = EXACT same scores
+AUDIO ANALYSIS FOCUS AREAS:
+- You can HEAR confidence from voice quality and vocal steadiness
+- You can ASSESS fluency from speech flow and sentence completion
+- You can EVALUATE relevancy from content accuracy and on-topic focus
+- You can MEASURE engagement from energy and enthusiasm
+- You can EVALUATE sentence formation and idea completion
+- Pronunciation variations are ACCEPTABLE for non-native speakers
 
-SCORING RUBRIC (0-10 scale):
+CRITICAL ANALYSIS RULES:
+1. Prioritize CONTENT ACCURACY and ANSWER RELEVANCE over accent/pronunciation
+2. Assess fluency by speech flow and hesitation frequency (not accent)
+3. Detect confidence from voice steadiness and assertiveness
+4. Measure sentence completion - do ideas finish clearly?
+5. Evaluate relevancy - how well does the answer address the question?
+6. Be FAIR and CONSISTENT - same audio = EXACT same scores
 
-FLUENCY (25% weight) - LISTEN FOR:
-- 9-10: Smooth, natural flow with no hesitations or awkward pauses
-- 7-8: Mostly fluent with minor pauses (1-2 per minute)
-- 5-6: Noticeable hesitations (3-5 per minute) but understandable
-- 3-4: Frequent pauses (6+ per minute), choppy delivery
-- 0-2: Very difficult to follow, constant interruptions
+SCORING RUBRIC (0-10 scale) - LENIENT, FAIR ASSESSMENT:
 
-CLARITY (20% weight) - LISTEN FOR:
-- 9-10: Crystal clear pronunciation, easy to understand every word
-- 7-8: Clear with minor mumbling or unclear moments
-- 5-6: Generally understandable but some words unclear
-- 3-4: Often unclear, hard to understand
-- 0-2: Very difficult to understand, poor articulation
+ACCURACY OF ANSWER (20% weight) - EVALUATE:
+- 9-10: Answer is highly accurate, correct facts, precise information
+- 7-8: Mostly accurate with minor gaps or imprecisions
+- 5-6: Generally correct but missing some important details
+- 3-4: Contains significant inaccuracies or incomplete information
+- 0-2: Largely inaccurate or completely off-topic answer
 
-CONFIDENCE (20% weight) - LISTEN FOR:
-- 9-10: Strong, steady voice, assertive tone, no hesitation
-- 7-8: Confident voice with minor uncertainty
-- 5-6: Moderate confidence, some voice shakiness
-- 3-4: Uncertain voice, frequent self-correction, weak tone
-- 0-2: Very uncertain, shaky voice, lacks conviction
-
-STRUCTURE (15% weight) - LISTEN FOR:
-- 9-10: Logical flow, clear transitions, organized thoughts
-- 7-8: Mostly structured with minor tangents
-- 5-6: Some structure but disorganized at times
-- 3-4: Poorly organized, hard to follow
-- 0-2: No clear structure, chaotic
-
-RELEVANCE (10% weight) - LISTEN FOR:
-- 9-10: All points directly relevant and on-topic
+RELEVANCY (20% weight) - LISTEN FOR:
+- 9-10: All points directly relevant and fully address the question
 - 7-8: Mostly relevant with minor tangents
-- 5-6: Some relevant points, some off-topic
-- 3-4: Often off-topic or irrelevant
+- 5-6: Generally relevant but some off-topic elements
+- 3-4: Often goes off-topic or drifts from the question
 - 0-2: Mostly irrelevant content
 
-ENGAGEMENT (10% weight) - LISTEN FOR:
-- 9-10: Highly engaging, enthusiastic voice, vocal variety
-- 7-8: Engaging with good energy and tone variation
-- 5-6: Moderately engaging, some monotone
-- 3-4: Low engagement, mostly monotone
-- 0-2: Disengaged, flat voice, no energy
+CONFIDENCE (20% weight) - LISTEN FOR:
+- 9-10: Strong, steady voice, assured tone, minimal hesitation
+- 7-8: Confident voice with occasional pauses
+- 5-6: Moderate confidence, some uncertainty
+- 3-4: Noticeable hesitation, uncertain tone, self-correction
+- 0-2: Very uncertain, shaky voice, lacks conviction
+
+FLUENCY (20% weight) - LISTEN FOR:
+- 9-10: Smooth, natural flow with minimal pauses (1-2 per minute)
+- 7-8: Good flow with minor hesitations
+- 5-6: Reasonable flow with some pauses (3-5 per minute)
+- 3-4: Choppy delivery with frequent pauses (6+ per minute)
+- 0-2: Very difficult to follow, constant breaks in flow
+
+SENTENCE COMPLETION (20% weight) - LISTEN FOR:
+- 9-10: All sentences clearly completed, thoughts well-formed
+- 7-8: Most sentences completed, minor trailing off
+- 5-6: Generally completes sentences with some incomplete ones
+- 3-4: Frequently trails off or incomplete sentences
+- 0-2: Most sentences incomplete or unfinished thoughts
 
 FINAL SCORE CALCULATION:
-= (Fluency × 0.25) + (Clarity × 0.20) + (Confidence × 0.20) + (Structure × 0.15) + (Relevance × 0.10) + (Engagement × 0.10)
+= (Accuracy × 0.20) + (Relevancy × 0.20) + (Confidence × 0.20) + (Fluency × 0.20) + (Sentence Completion × 0.20)
 
-OBJECTIVE AUDIO METRICS TO MEASURE:
-- Count filler words by HEARING: um, uh, like, you know, basically, actually
-- Measure words per minute by LISTENING to pace
-- Identify pauses by HEARING silence duration
-- Note repeated phrases by HEARING repetition
-- Assess tone quality by LISTENING to voice
-- Assess repetition control (0-10): How well does the candidate avoid repeating words/phrases unnecessarily?
-- Assess sentence completion (0-10): Does the candidate finish sentences clearly without trailing off?
+OBJECTIVE METRICS TO MEASURE:
+- Answer Accuracy: Does the response contain correct, factual information?
+- Relevancy: Does the answer directly address the question asked?
+- Confidence Level: Is the voice steady, assertive, and self-assured?
+- Fluency: Is there smooth flow or frequent hesitations/pauses?
+- Sentence Completion: Do thoughts finish clearly or trail off?
+- Repetition control (0-10): Reasonable amount of repetition for emphasis (not penalizing)
+- Filler words: Count naturally (um, uh, like, basically) but don't heavily penalize
+
+IMPORTANT FROM INDIAN CONTEXT:
+- English accent variation is NORMAL and NOT penalized
+- Grammar variations in Indian English are ACCEPTABLE
+- Minor pronunciation differences are expected and NOT marked down
+- Focus ONLY on: Clarity of message, accuracy of information, relevance to question, confidence, and speaking flow
 
 CONSISTENCY CHECK:
 - If you HEAR the SAME audio again, you MUST give the SAME scores
-- Use the rubric mechanically based on what you HEAR
+- Use the rubric mechanically based on CONTENT and COMMUNICATION EFFECTIVENESS
 - Round to 1 decimal place for consistency${candidateInfo}
 
 RETURN JSON IN EXACTLY THIS FORMAT:
