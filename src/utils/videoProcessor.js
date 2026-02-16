@@ -22,18 +22,18 @@ export const extractAudioFromVideo = (videoBuffer, originalName) => {
     const extMatch = (originalName || '').toLowerCase().match(/\.([a-z0-9]+)$/);
     const inputExt = extMatch ? extMatch[1] : 'mp4';
     const videoPath = path.join(tempDir, `video_${Date.now()}_${sanitizedName}.${inputExt}`);
-    const audioPath = path.join(tempDir, `audio_${Date.now()}.wav`);
+    const audioPath = path.join(tempDir, `audio_${Date.now()}.mp3`);
 
     // Write video buffer to temp file (with extension)
     fs.writeFileSync(videoPath, videoBuffer);
 
     const proc = ffmpeg(videoPath)
       .output(audioPath)
-      .audioCodec('pcm_s16le')
+      .audioCodec('libmp3lame')
       .audioFrequency(16000)
       .audioChannels(1)
-      .audioBitrate('32k') // Lower bitrate for faster processing
-      .noVideo(); // Skip video processing
+      .audioBitrate('32k')
+      .noVideo()
 
     // Verbose logging for diagnostics
     proc.on('start', (cmd) => {
