@@ -25,7 +25,7 @@ const InterviewDetails = () => {
   useEffect(() => {
     const fetchInterview = async () => {
       try {
-        const response = await api.get(`/api/v1/interviews/${id}`);
+        const response = await api.get(`/interviews/${id}`);
         setInterview(response.data.data);
         setLoading(false);
       } catch (error) {
@@ -44,7 +44,7 @@ const InterviewDetails = () => {
     
     setDownloadingPDF(true);
     try {
-      const response = await api.get(`/api/v1/interviews/${id}/pdf`, {
+      const response = await api.get(`/interviews/${id}/pdf`, {
         responseType: 'blob'
       });
       
@@ -171,10 +171,6 @@ const InterviewDetails = () => {
                 <span>
                   {new Date(interview.interviewDate).toLocaleDateString()}
                 </span>
-              </div>
-              <div className="flex items-center space-x-2">
-                <DocumentTextIcon className="h-5 w-5" />
-                <span>{interview.fileName}</span>
               </div>
             </div>
           </div>

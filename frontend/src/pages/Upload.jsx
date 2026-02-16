@@ -18,7 +18,7 @@ import GoogleDrivePicker from "../components/GoogleDrivePicker";
 
 const Upload = () => {
   const { user } = useAuth();
-  const { addInterview, updateInterview } = useInterview();
+  const { interviews, addInterview, updateInterview } = useInterview();
   const navigate = useNavigate();
   const [uploadMode, setUploadMode] = useState("local"); // "local" or "google-drive"
   const [files, setFiles] = useState([]);
@@ -32,7 +32,9 @@ const Upload = () => {
   const [results, setResults] = useState([]);
   const [selectedResult, setSelectedResult] = useState(null);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const [processingInterviewIds, setProcessingInterviewIds] = useState([]);
   const resultsRef = useRef(null);
+  const pollingTimeoutRef = useRef(null);
 
   const getFileNameWithoutExtension = (fileName) => {
     if (!fileName) return "Unknown File";
@@ -48,6 +50,86 @@ const Upload = () => {
     if (name.length <= 30) return fileName;
     const truncated = name.substring(0, 40) + "..." + ext;
     return truncated;
+  };
+
+  // Get real-time status message based on actual backend status
+  const getStatusMessage = (status, fileName = "") => {
+    const fileDisplay = fileName ? ` "${fileName}"` : "";
+    switch (status) {
+      case "uploading":
+        return `📤 Uploading${fileDisplay}...`;
+      case "pending":
+      case "processing":
+        return `⏳ Processing${fileDisplay}...`;
+      case "analyzing":
+        return `🔍 Analyzing${fileDisplay}...`;
+      case "completed":
+      case "scored":
+        return `✅ Analysis completed for${fileDisplay}`;
+      default:
+        return `🔄 ${status}${fileDisplay}...`;
+    }
+  };
+
+  // Poll for real-time status updates from backend
+  const pollInterviewStatus = async (interviewIds) => {
+    if (pollingTimeoutRef.current) clearTimeout(pollingTimeoutRef.current);
+
+    const checkStatus = async () => {
+      try {
+        const statusUpdates = await Promise.all(
+          interviewIds.map(async (id) => {
+            try {
+              const response = await api.get(`/interviews/${id}`);
+              return {
+                id,
+                status: response.data.data?.status,
+                fileName: response.data.data?.fileName,
+              };
+            } catch (error) {
+              console.error(`Error checking status for ${id}:`, error);
+              return null;
+            }
+          })
+        );
+
+        // Filter out null responses
+        const validUpdates = statusUpdates.filter(Boolean);
+
+        if (validUpdates.length > 0) {
+          // Get the most recent/important status
+          const processingInterviews = validUpdates.filter(
+            (u) => u.status !== "completed" && u.status !== "scored"
+          );
+
+          if (processingInterviews.length > 0) {
+            // Show status of first processing interview
+            const current = processingInterviews[0];
+            const statusMsg = getStatusMessage(current.status, current.fileName);
+            setMessage(statusMsg);
+
+            // Continue polling if still processing
+            pollingTimeoutRef.current = setTimeout(checkStatus, 2000);
+          } else {
+            // All completed
+            const completed = validUpdates.find(
+              (u) => u.status === "completed" || u.status === "scored"
+            );
+            if (completed) {
+              setMessage(getStatusMessage(completed.status, completed.fileName));
+            }
+            // Clear processing IDs when all are done
+            setProcessingInterviewIds([]);
+          }
+        }
+      } catch (error) {
+        console.error("Error polling status:", error);
+        // Retry on error
+        pollingTimeoutRef.current = setTimeout(checkStatus, 5000);
+      }
+    };
+
+    checkStatus();
   };
 
   useEffect(() => {
@@ -80,7 +162,161 @@ const Upload = () => {
     };
 
     fetchLatestAnalysis();
+
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        fetchLatestAnalysis();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
   }, []);
+
+  // Restore upload state and processing IDs from sessionStorage on mount
+  useEffect(() => {
+    const savedUploadState = sessionStorage.getItem('uploadState');
+    const savedProcessingIds = sessionStorage.getItem('processingInterviewIds');
+
+    let restoredIds = [];
+    if (savedProcessingIds) {
+      try {
+        restoredIds = JSON.parse(savedProcessingIds) || [];
+        setProcessingInterviewIds(restoredIds);
+        if (restoredIds.length > 0) {
+          // Start polling immediately for processing interviews
+          pollInterviewStatus(restoredIds);
+        }
+      } catch (error) {
+        console.error('Error restoring processing IDs:', error);
+      }
+    }
+
+    if (savedUploadState) {
+      try {
+        const { uploading: savedUploading, uploadProgress: savedProgress, message: savedMessage } = JSON.parse(savedUploadState);
+        // Only re-enable the `uploading` UI if there are active processing interview IDs.
+        // This prevents showing a stale progress bar when the user hasn't uploaded files.
+        const hasActiveProcessing = restoredIds && restoredIds.length > 0;
+        if (savedProgress !== undefined) setUploadProgress(savedProgress);
+        if (savedMessage) setMessage(savedMessage);
+        setUploading(Boolean(savedUploading && hasActiveProcessing));
+      } catch (error) {
+        console.error('Error restoring upload state:', error);
+      }
+    }
+
+    // Cleanup on unmount
+    return () => {
+      if (pollingTimeoutRef.current) {
+        clearTimeout(pollingTimeoutRef.current);
+        pollingTimeoutRef.current = null;
+      }
+    };
+  }, []);
+
+  // Persist upload state to sessionStorage
+  useEffect(() => {
+    if (uploading) {
+      sessionStorage.setItem('uploadState', JSON.stringify({
+        uploading,
+        uploadProgress,
+        message,
+      }));
+    } else {
+      // Clear upload state when upload completes
+      sessionStorage.removeItem('uploadState');
+    }
+  }, [uploading, uploadProgress, message]);
+
+  // Persist processing interview IDs
+  useEffect(() => {
+    if (processingInterviewIds.length > 0) {
+      sessionStorage.setItem('processingInterviewIds', JSON.stringify(processingInterviewIds));
+    } else {
+      sessionStorage.removeItem('processingInterviewIds');
+    }
+  }, [processingInterviewIds]);
+
+  // Sync results with latest interview data from context
+  useEffect(() => {
+    if (interviews && interviews.length > 0) {
+      // Find the most recent completed interview
+      const latestCompleted = [...interviews].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).find(
+        (interview) => (interview.status === "completed" || interview.status === "scored") && interview.overall_communication_score
+      );
+      
+      if (latestCompleted) {
+        // Transform the interview data to match results format
+        const transformedData = {
+          transcript: {
+            fileName: latestCompleted.fileName || "Unknown File",
+            candidateName: latestCompleted.candidateName || "Unknown Candidate",
+            status: latestCompleted.status || "pending",
+            notes: {
+              summary: latestCompleted.summary?.verdict || "Analysis completed successfully",
+            },
+            analytics: {
+              overallCommunicationScore: latestCompleted.overall_communication_score,
+              overallScore: latestCompleted.overall_communication_score,
+              fluencyScore: latestCompleted.language_quality?.fluency_score,
+              confidenceScore: latestCompleted.communication_skills?.confidence_score,
+              clarityScore: latestCompleted.language_quality?.clarity_score,
+              clarityPronunciation: latestCompleted.language_quality?.clarity_score,
+              repetitionControl: latestCompleted.language_quality?.repetition_control ?? latestCompleted.language_quality?.fluency_score ?? 5,
+              sentenceCompletion: latestCompleted.language_quality?.sentence_completion ?? latestCompleted.language_quality?.fluency_score ?? 5,
+              speechRate: latestCompleted.speech_metrics?.words_per_minute
+                ? Math.min(latestCompleted.speech_metrics.words_per_minute / 20, 10)
+                : 7,
+              volumeConsistency: latestCompleted.communication_skills?.confidence_score,
+              voiceModulation: latestCompleted.communication_skills?.engagement_score,
+              flow: latestCompleted.language_quality?.fluency_score,
+              vocabularyRichness: latestCompleted.language_quality?.grammar_score,
+              grammarAccuracy: latestCompleted.language_quality?.grammar_score,
+              coherence: latestCompleted.communication_skills?.structure_score,
+              relevance: latestCompleted.communication_skills?.relevance_score,
+              clarityOfMessage: latestCompleted.communication_skills?.structure_score,
+              confidenceLevel: latestCompleted.communication_skills?.confidence_score,
+              engagement: latestCompleted.communication_skills?.engagement_score,
+              empathyWarmth: latestCompleted.communication_skills?.engagement_score,
+              emotionalTone: "Professional",
+              strengths: latestCompleted.coaching_feedback?.what_went_well || latestCompleted.summary?.strengths || [],
+              weakAreas: latestCompleted.coaching_feedback?.what_to_improve || latestCompleted.summary?.primary_issues || [],
+            },
+          },
+        };
+        
+        // Only update if this is a different interview or if it has been updated
+        setResults(prev => {
+          if (prev.length === 0 || prev[0]?.transcript?.fileName !== transformedData.transcript.fileName) {
+            return [transformedData];
+          }
+          return prev;
+        });
+        
+        setSelectedResult(transformedData);
+      }
+    }
+  }, [interviews]);
+
+  // Track processing interviews from context (for background processing not from current upload)
+  useEffect(() => {
+    if (interviews && interviews.length > 0 && processingInterviewIds.length === 0) {
+      // Only show this message if we're not already polling
+      // Find any interviews that are still processing (not completed/scored)
+      const processingInterviews = interviews.filter(
+        (interview) => interview.status !== "completed" && interview.status !== "scored" && 
+                       (interview.status === "pending" || interview.status === "processing" || interview.status === "analyzing")
+      );
+
+      if (processingInterviews.length > 0 && !uploading) {
+        // Show that there are processing interviews
+        const processingCount = processingInterviews.length;
+        const firstStatus = processingInterviews[0].status;
+        setMessage(getStatusMessage(firstStatus, `${processingCount} file(s)`));
+      }
+    }
+  }, [interviews, uploading, processingInterviewIds]);
 
   const handleDrag = (e) => {
     e.preventDefault();
@@ -224,6 +460,12 @@ const Upload = () => {
           
           // Add to context immediately
           addInterview(interview);
+
+          // Start tracking this interview for real-time updates
+          setProcessingInterviewIds([interview._id]);
+          setMessage(getStatusMessage("uploading", interview.fileName));
+          pollInterviewStatus([interview._id]);
+          
           const transformedData = {
             transcript: {
               fileName: interview.fileName || "Unknown File",
@@ -287,9 +529,15 @@ const Upload = () => {
           // Add all interviews to context immediately
           uploadedInterviews.forEach(interview => addInterview(interview));
           
+          // Track all uploaded interview IDs for real-time updates
+          const uploadedIds = uploadedInterviews.map(i => i._id);
+          setProcessingInterviewIds(uploadedIds);
+          setMessage(`📤 Uploading ${uploadedIds.length} file(s)...`);
+          pollInterviewStatus(uploadedIds);
+          
           if (uploadedInterviews.length > 0) {
             // Wait for all analyses to complete
-            await waitForAnalysisCompletion(uploadedInterviews.map(i => i._id));
+            await waitForAnalysisCompletion(uploadedIds);
             
             // Fetch completed results
             const completedResults = await Promise.all(
@@ -377,6 +625,7 @@ const Upload = () => {
       }
     } finally {
       setUploading(false);
+      // Keep processing IDs for potential polling even after uploading flag is false
     }
   };
 

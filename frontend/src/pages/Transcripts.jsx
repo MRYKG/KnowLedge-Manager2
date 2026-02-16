@@ -20,6 +20,15 @@ const Transcripts = () => {
 
   useEffect(() => {
     fetchTranscripts();
+
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        fetchTranscripts(pagination.currentPage);
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
   }, []);
 
   const fetchTranscripts = async (page = 1) => {

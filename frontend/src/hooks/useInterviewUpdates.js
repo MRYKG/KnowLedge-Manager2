@@ -48,6 +48,18 @@ export const useInterviewUpdates = (initialData = []) => {
     return () => clearInterval(interval);
   }, [fetchInterviews]);
 
+  // Refresh on tab visibility change
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        fetchInterviews();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, [fetchInterviews]);
+
   useEffect(() => {
     fetchInterviews();
   }, [fetchInterviews]);

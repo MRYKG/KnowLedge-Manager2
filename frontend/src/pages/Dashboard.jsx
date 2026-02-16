@@ -27,6 +27,17 @@ const Dashboard = () => {
     filterAndSortRecordings();
   }, [interviews, searchTerm, statusFilter, sortBy, sortOrder]);
 
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        filterAndSortRecordings();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, [interviews, searchTerm, statusFilter, sortBy, sortOrder]);
+
   const filterAndSortRecordings = () => {
     let filtered = interviews.filter(recording => {
       const candidateName = recording.candidateName || '';
