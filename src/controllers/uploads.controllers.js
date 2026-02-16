@@ -42,8 +42,8 @@ const handleSingleFile = asyncHandler(async (req, res, next) => {
 
   if (fileType === "video") {
     processedBuffer = await extractAudioFromVideo(file.buffer, file.originalname);
-    const tempFileName = file.originalname.replace(/\.[^/.]+$/, ".wav");
-    const mockAudioFile = { buffer: processedBuffer, originalname: tempFileName, mimetype: 'audio/wav' };
+    const tempFileName = file.originalname.replace(/\.[^/.]+$/, ".mp3");
+    const mockAudioFile = { buffer: processedBuffer, originalname: tempFileName, mimetype: 'audio/mpeg' };
     const { fileUrl: uploadedUrl, fileName: uploadedName } = await uploadAudioOfMeeting(mockAudioFile);
     fileUrl = uploadedUrl; fileName = uploadedName;
   } else if (fileType === "audio") {
@@ -104,8 +104,8 @@ const processFileIndependently = async (file, bodyData) => {
 
   if (fileType === "video") {
     const processedBuffer = await extractAudioFromVideo(file.buffer, file.originalname);
-    const tempFileName = file.originalname.replace(/\.[^/.]+$/, ".wav");
-    const mockAudioFile = { buffer: processedBuffer, originalname: tempFileName, mimetype: 'audio/wav' };
+    const tempFileName = file.originalname.replace(/\.[^/.]+$/, ".mp3");
+    const mockAudioFile = { buffer: processedBuffer, originalname: tempFileName, mimetype: 'audio/mpeg' };
     const { fileUrl: uploadedUrl, fileName: uploadedName } = await uploadAudioOfMeeting(mockAudioFile);
     fileUrl = uploadedUrl; fileName = uploadedName;
   } else if (fileType === "audio") {

@@ -34,7 +34,7 @@ export const AuthProvider = ({ children }) => {
       
       if (token) {
         try {
-          const response = await api.get('/api/v1/auth/me');
+          const response = await api.get('/auth/me');
           if (response.data.success) {
             setUser({ token, ...response.data.data });
             console.log('User authenticated:', response.data.data.email);
@@ -50,12 +50,12 @@ export const AuthProvider = ({ children }) => {
         // No access token, try to refresh using cookie
         console.log('No access token found, attempting refresh...');
         try {
-          const response = await api.post('/api/v1/auth/refresh');
+          const response = await api.post('/auth/refresh');
           const newAccessToken = response.data.data.accessToken;
           localStorage.setItem('token', newAccessToken);
           
           // Get user info with new token
-          const userResponse = await api.get('/api/v1/auth/me');
+          const userResponse = await api.get('/auth/me');
           if (userResponse.data.success) {
             setUser({ token: newAccessToken, ...userResponse.data.data });
             console.log('User authenticated via refresh:', userResponse.data.data.email);
@@ -81,7 +81,7 @@ export const AuthProvider = ({ children }) => {
 
   const logout = async () => {
     try {
-      await api.post('/api/v1/auth/logout');
+      await api.post('/auth/logout');
     } catch (error) {
       console.error('Error during logout:', error);
     } finally {

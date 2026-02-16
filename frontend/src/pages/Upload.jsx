@@ -64,7 +64,7 @@ const Upload = () => {
     const fetchLatestAnalysis = async () => {
       try {
         const response = await api.get(
-          "/api/v1/transcripts?limit=10",
+          "/transcripts?limit=10",
         );
         const transcripts = response.data.data?.transcripts || [];
         const latestCompleted = transcripts.find(
@@ -145,7 +145,7 @@ const Upload = () => {
         const statusChecks = await Promise.all(
           interviewIds.map(async (id) => {
             try {
-              const response = await api.get(`/api/v1/interviews/${id}`);
+              const response = await api.get(`/interviews/${id}`);
               const status = response.data.data.status;
               return status === 'scored' || status === 'completed';
             } catch (error) {
@@ -206,7 +206,7 @@ const Upload = () => {
 
     try {
       const endpoint =
-        files.length === 1 ? "/api/v1/audio/file" : "/api/v1/audio/files";
+        files.length === 1 ? "/audio/file" : "/audio/files";
       const response = await api.post(endpoint, formData, {
         headers: { "Content-Type": "multipart/form-data" },
         onUploadProgress: (progressEvent) => {
@@ -295,7 +295,7 @@ const Upload = () => {
             const completedResults = await Promise.all(
               uploadedInterviews.map(async (interview) => {
                 try {
-                  const response = await api.get(`/api/v1/interviews/${interview._id}`);
+                  const response = await api.get(`/interviews/${interview._id}`);
                   const completedInterview = response.data.data;
                   
                   // Update the interview in context

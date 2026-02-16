@@ -1,4 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
+import dotenv from 'dotenv';
+
+dotenv.config();
 
 const googleGenAI = new GoogleGenAI({
   apiKey: process.env.GOOGLE_GENAI_API_KEY,
@@ -44,9 +47,14 @@ If the transcript doesn't appear to be an interview, provide general analysis.
 Return only valid JSON.`;
 
   try {
-    const model = googleGenAI.getGenerativeModel({ model: "gemini-1.5-flash" });
-    const result = await model.generateContent(prompt);
-    const response = await result.response;
+    // const model = googleGenAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const result = await googleGenAI.models.generateContent(
+      {
+        model: "gemini-2.5-flash",
+        contents: [{ parts: [{ text: prompt }] }],
+      }
+    );
+    const response = result.candidates[0].content.parts[0].text;
     const text = response.text();
 
     // Clean and parse JSON

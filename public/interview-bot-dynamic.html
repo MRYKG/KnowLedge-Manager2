@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Interview Bot - Dynamic</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+        }
+        .container {
+            text-align: center;
+            max-width: 600px;
+        }
+        h1 {
+            font-size: 2.5em;
+            margin-bottom: 20px;
+        }
+        .status {
+            font-size: 1.2em;
+            margin: 20px 0;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+        }
+        .question {
+            font-size: 1.5em;
+            margin: 30px 0;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 15px;
+            min-height: 60px;
+        }
+        .log {
+            margin-top: 20px;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            max-height: 200px;
+            overflow-y: auto;
+            font-size: 0.9em;
+            text-align: left;
+        }
+        .avatar {
+            width: 150px;
+            height: 150px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.3);
+            margin: 20px auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 4em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="avatar">🤖</div>
+        <h1>AI Interview Assistant</h1>
+        <div class="status" id="status">Initializing...</div>
+        <div class="question" id="question">Waiting to start...</div>
+        <div class="log" id="log"></div>
+    </div>
+
+    <audio id="audioPlayer" style="display: none;"></audio>
+
+    <script>
+        const statusEl = document.getElementById('status');
+        const questionEl = document.getElementById('question');
+        const logEl = document.getElementById('log');
+        const audioPlayer = document.getElementById('audioPlayer');
+
+        let conversationHistory = [];
+        let botId = '';
+        let backendUrl = '';
+        let maxQuestions = 10;
+        let questionCount = 0;
+
+        function log(message) {
+            const timestamp = new Date().toLocaleTimeString();
+            logEl.innerHTML += `<div>[${timestamp}] ${message}</div>`;
+            logEl.scrollTop = logEl.scrollHeight;
+            console.log(message);
+        }
+
+        function updateStatus(status) {
+            statusEl.textContent = status;
+        }
+
+        function updateQuestion(question) {
+            questionEl.textContent = question;
+        }
+
+        function getUrlParams() {
+            const params = new URLSearchParams(window.location.search);
+            const audioUrlsParam = params.get('audioUrls');
+            
+            return {
+                firstQuestion: audioUrlsParam ? JSON.parse(decodeURIComponent(audioUrlsParam))[0] : null,
+                botId: params.get('botId') || 'unknown',
+                backendUrl: params.get('backend') || 'https://94c7-103-187-96-186.ngrok-free.app'
+            };
+        }
+
+        const config = getUrlParams();
+        botId = config.botId;
+        backendUrl = config.backendUrl;
+
+        async function playAudio(url) {
+            return new Promise((resolve, reject) => {
+                audioPlayer.src = url;
+                audioPlayer.onended = resolve;
+                audioPlayer.onerror = reject;
+                audioPlayer.play().catch(reject);
+            });
+        }
+
+        async function getNextQuestion() {
+            try {
+                const response = await fetch(`${backendUrl}/api/v1/realtime-interview/next-question`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        botId,
+                        conversationHistory: conversationHistory.join('\\n')
+                    })
+                });
+
+                const data = await response.json();
+                return data.data;
+            } catch (error) {
+                log(`Error getting next question: ${error.message}`);
+                return null;
+            }
+        }
+
+        async function conductInterview() {
+            log('Starting dynamic interview...');
+            updateStatus('Interview in progress');
+
+            // Ask first question
+            if (config.firstQuestion) {
+                questionCount++;
+                const question = config.firstQuestion.question;
+                updateQuestion(question);
+                log(`Q${questionCount}: ${question}`);
+                conversationHistory.push(`Interviewer: ${question}`);
+
+                await playAudio(config.firstQuestion.audioUrl);
+                await new Promise(resolve => setTimeout(resolve, 20000)); // Wait 20s for response
+                
+                conversationHistory.push(`Candidate: [Response captured]`);
+            }
+
+            // Continue with AI-generated follow-ups
+            while (questionCount < maxQuestions) {
+                updateStatus('Generating next question...');
+                log('Requesting AI-generated follow-up...');
+
+                const nextQ = await getNextQuestion();
+                if (!nextQ) break;
+
+                questionCount++;
+                updateQuestion(nextQ.question);
+                log(`Q${questionCount}: ${nextQ.question}`);
+                conversationHistory.push(`Interviewer: ${nextQ.question}`);
+
+                await playAudio(nextQ.audioUrl);
+                await new Promise(resolve => setTimeout(resolve, 20000)); // Wait 20s
+
+                conversationHistory.push(`Candidate: [Response captured]`);
+            }
+
+            log('Interview completed!');
+            updateStatus('Interview completed');
+            updateQuestion('Thank you for your time!');
+        }
+
+        async function initialize() {
+            log('Initializing Dynamic AI Interview Bot...');
+            log(`Bot ID: ${botId}`);
+            log(`Backend: ${backendUrl}`);
+            
+            updateStatus('Ready to start');
+            await new Promise(resolve => setTimeout(resolve, 3000));
+            
+            await conductInterview();
+        }
+
+        window.addEventListener('load', () => {
+            log('Page loaded');
+            initialize();
+        });
+    </script>
+</body>
+</html>

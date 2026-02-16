@@ -8,7 +8,7 @@ export const useInterviewUpdates = (initialData = []) => {
   const fetchInterviews = useCallback(async () => {
     try {
       setLoading(true);
-      const response = await api.get('/api/v1/interviews?limit=100');
+      const response = await api.get('/interviews?limit=100');
       const data = response.data.data?.interviews || [];
       setInterviews(data);
     } catch (error) {
