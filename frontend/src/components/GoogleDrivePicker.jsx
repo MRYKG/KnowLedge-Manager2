@@ -29,7 +29,7 @@ const GoogleDrivePicker = ({ onFilesSelected, meetingDate }) => {
     const fetchDriveToken = async () => {
       try {
         // Call backend endpoint to get the stored Drive token for the logged-in user
-        const response = await api.get('/api/v1/auth/google-drive-token');
+        const response = await api.get('/auth/google-drive-token');
         if (response.data?.data?.token) {
           setDriveToken(response.data.data.token);
           console.log('Google Drive token retrieved; will reuse for picker');
@@ -94,7 +94,7 @@ const GoogleDrivePicker = ({ onFilesSelected, meetingDate }) => {
 
       const uploadPromises = selectedFiles.map((file) =>
         api.post(
-          '/api/v1/audio/google-drive',
+          '/audio/google-drive',
           {
             fileId: file.id,
             fileName: file.name,

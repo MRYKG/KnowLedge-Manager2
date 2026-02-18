@@ -354,7 +354,7 @@ const downloadOriginalAndProcess = asyncHandler(async (req, res) => {
     try {
       const host = req.get("host");
       const protocol = req.protocol || (process.env.NODE_ENV === "production" ? "https" : "http");
-      const downloadUrl = `${protocol}://${host}/api/v1/audio/uploads/${encodeURIComponent(fileName)}`;
+      const downloadUrl = `${protocol}://${host}/audio/uploads/${encodeURIComponent(fileName)}`;
       console.log(`Fetching cleaned .mp4 from internal download API: ${downloadUrl}`);
 
       const downloadResp = await axios.get(downloadUrl, {
