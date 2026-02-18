@@ -74,7 +74,7 @@ api.interceptors.response.use(
       try {
         // Call refresh token endpoint using API_BASE_URL
         const response = await axios.post(
-          `${API_BASE_URL}/api/v1/auth/refresh`,
+          `${API_BASE_URL}/auth/refresh`,
           {},
           { withCredentials: true }
         );

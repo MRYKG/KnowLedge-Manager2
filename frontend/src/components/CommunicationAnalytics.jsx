@@ -46,6 +46,7 @@ const CommunicationAnalytics = ({ data }) => {
   }
 
   const { analytics } = data;
+  console.log("Communication Analytics Data:", analytics);
 
   const overallScore =
     analytics.overallCommunicationScore || analytics.overallScore || 0;

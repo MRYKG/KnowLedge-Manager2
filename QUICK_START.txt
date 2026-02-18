@@ -1,0 +1,81 @@
+# Quick Setup Guide - Ngrok for Interview Bot
+
+## Current Setup
+✅ Bot webpage server port: 3001
+✅ Ngrok URL configured: https://94c7-103-187-96-186.ngrok-free.app/interview-bot.html
+
+## Steps to Run
+
+### 1. Start Bot Webpage Server
+```bash
+npm run bot-server
+```
+Server runs on http://localhost:3001
+
+### 2. Start Ngrok (if not running)
+```bash
+ngrok http 3001
+```
+
+### 3. Update .env (if ngrok URL changed)
+```env
+BOT_WEBPAGE_URL=https://YOUR-NEW-NGROK-URL.ngrok-free.app/interview-bot.html
+```
+
+### 4. Start Main Server
+```bash
+npm run dev
+```
+
+### 5. Test Interview Bot
+```bash
+curl -X POST http://localhost:3000/api/v1/interview-scheduler/schedule \
+  -H "Authorization: Bearer YOUR_JWT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "meetingUrl": "https://meet.google.com/xxx-yyyy-zzz",
+    "candidateEmail": "test@example.com",
+    "candidateName": "Test Candidate",
+    "questions": [
+      "Hello! Can you introduce yourself?",
+      "Tell me about your experience.",
+      "What are your strengths?"
+    ]
+  }'
+```
+
+## What Happens
+1. Bot joins Google Meet
+2. Bot's camera shows the interactive webpage
+3. Webpage speaks questions using text-to-speech
+4. Webpage listens to candidate responses
+5. Bot records entire conversation
+6. After meeting ends, transcript is analyzed
+7. PDF report is generated
+
+## Troubleshooting
+
+### Ngrok URL expired
+- Restart ngrok: `ngrok http 3001`
+- Copy new URL
+- Update BOT_WEBPAGE_URL in .env
+- Restart main server
+
+### Bot not speaking
+- Check bot webpage server is running
+- Verify ngrok URL is accessible
+- Check browser console in ngrok inspector (http://localhost:4040)
+
+### No audio capture
+- Webpage automatically gets mic access in bot
+- Check meeting audio is working
+- Verify Web Speech API is supported
+
+## Production Deployment
+For production, deploy the webpage to a permanent URL:
+- Vercel
+- Netlify
+- AWS S3 + CloudFront
+- Your own server with HTTPS
+
+Then update BOT_WEBPAGE_URL to permanent URL.

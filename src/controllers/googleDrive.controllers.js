@@ -151,10 +151,10 @@ const uploadFromGoogleDrive = asyncHandler(async (req, res, next) => {
         if (!processedBuffer || processedBuffer.length === 0) {
           throw new Error("Audio extraction returned empty buffer");
         }
-        // Ensure proper .wav extension for extracted audio
+        // Ensure proper .mp3 extension for extracted audio
         audioFileName = sanitizedFileName.includes('.') 
-          ? sanitizedFileName.replace(/\.[^/.]+$/, ".wav")
-          : `${sanitizedFileName}.wav`;
+          ? sanitizedFileName.replace(/\.[^/.]+$/, ".mp3")
+          : `${sanitizedFileName}.mp3`;
       } catch (extractError) {
         throw new ApiError(500, `Failed to extract audio from video: ${extractError.message}`);
       }
@@ -178,7 +178,7 @@ const uploadFromGoogleDrive = asyncHandler(async (req, res, next) => {
     const audioFile = {
       buffer: processedBuffer,
       originalname: audioFileName,
-      mimetype: fileTypeCategory === "video" ? "audio/wav" : mimeType,
+      mimetype: fileTypeCategory === "video" ? "audio/mpeg" : mimeType,
     };
 
     const { fileUrl, fileName: uploadedFileName } = await uploadAudioOfMeeting(audioFile);
