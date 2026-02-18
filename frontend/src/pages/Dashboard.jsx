@@ -88,92 +88,43 @@ const Dashboard = () => {
       return;
     }
 
-    // Generate the same HTML content as before
-    let htmlContent = `
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Interview Analysis Report</title>
-    <style>
-        body { font-family: Arial, sans-serif; margin: 20px; }
-        h1 { color: #333; text-align: center; }
-        table { width: 100%; border-collapse: collapse; margin: 20px 0; }
-        th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
-        th { background-color: #f2f2f2; font-weight: bold; }
-        tr:nth-child(even) { background-color: #f9f9f9; }
-        .score-high { color: #16a34a; font-weight: bold; }
-        .score-medium { color: #ca8a04; font-weight: bold; }
-        .score-low { color: #dc2626; font-weight: bold; }
-        .footer { margin-top: 20px; font-size: 12px; color: #666; }
-    </style>
-</head>
-<body>
-    <h1>Interview Analysis Report</h1>
-    <table>
-        <thead>
-            <tr>
-                <th>Candidate Name</th>
-                <th>Fluency Score</th>
-                <th>Confidence Score</th>
-                <th>Clarity Score</th>
-                <th>Overall Score</th>
-            </tr>
-        </thead>
-        <tbody>`;
+    // Generate CSV content
+    const csvRows = [];
+    csvRows.push(['Candidate Name', 'Interview Date', 'Fluency Score', 'Confidence Score', 'Clarity Score', 'Overall Score', 'Remarks']);
     
     selectedData.forEach(interview => {
+      const interviewDate = interview.createdAt ? new Date(interview.createdAt).toLocaleDateString() : 'N/A';
       const fluencyScore = interview.language_quality?.fluency_score || 'N/A';
       const confidenceScore = interview.communication_skills?.confidence_score || 'N/A';
       const clarityScore = interview.language_quality?.clarity_score || 'N/A';
       const overallScore = interview.overall_communication_score || 'N/A';
       
-      const getScoreClass = (score) => {
-        if (score === 'N/A') return '';
-        return score >= 8 ? 'score-high' : score >= 5 ? 'score-medium' : 'score-low';
-      };
+      // Generate AI remark (max 20 words from summary verdict)
+      const verdict = interview.summary?.verdict || 'No summary available';
+      const words = verdict.split(' ');
+      const remark = words.slice(0, 20).join(' ') + (words.length > 20 ? '...' : '');
       
-      htmlContent += `
-            <tr>
-                <td>${interview.candidateName || 'Unknown'}</td>
-                <td class="${getScoreClass(fluencyScore)}">${fluencyScore}</td>
-                <td class="${getScoreClass(confidenceScore)}">${confidenceScore}</td>
-                <td class="${getScoreClass(clarityScore)}">${clarityScore}</td>
-                <td class="${getScoreClass(overallScore)}">${overallScore}</td>
-            </tr>`;
+      csvRows.push([
+        interview.candidateName || 'Unknown',
+        interviewDate,
+        fluencyScore,
+        confidenceScore,
+        clarityScore,
+        overallScore,
+        `"${remark.replace(/"/g, '""')}"` // Escape quotes in CSV
+      ]);
     });
     
-    htmlContent += `
-        </tbody>
-    </table>
-    <div class="footer">
-        <p><strong>Generated on:</strong> ${new Date().toLocaleString()}</p>
-        <p><strong>Total Records:</strong> ${selectedData.length}</p>
-    </div>
-</body>
-</html>`;
-    
-    // Convert HTML to PDF using backend service
-    try {
-      const response = await api.post('/api/v1/interviews/generate-bulk-pdf', {
-        htmlContent,
-        filename: `interview-report-${new Date().toISOString().split('T')[0]}.pdf`
-      }, {
-        responseType: 'blob'
-      });
-      
-      const blob = new Blob([response.data], { type: 'application/pdf' });
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `interview-report-${new Date().toISOString().split('T')[0]}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
-    } catch (error) {
-      console.error('Error generating PDF:', error);
-      alert('Failed to generate PDF report. Please try again.');
-    }
+    const csvContent = csvRows.map(row => row.join(',')).join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `interview-report-${new Date().toISOString().split('T')[0]}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
   };
 
   const downloadIndividualPDF = async (interviewId, candidateName) => {
@@ -183,6 +134,10 @@ const Dashboard = () => {
         responseType: 'blob'
       });
       
+      if (response.data.size === 0) {
+        throw new Error('Received empty PDF file');
+      }
+      
       const blob = new Blob([response.data], { type: 'application/pdf' });
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -190,11 +145,14 @@ const Dashboard = () => {
       link.download = `Interview_Report_${candidateName.replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.pdf`;
       document.body.appendChild(link);
       link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
+      setTimeout(() => {
+        link.remove();
+        window.URL.revokeObjectURL(url);
+      }, 100);
     } catch (error) {
       console.error('Error downloading PDF:', error);
-      alert(`Failed to download PDF report for ${candidateName}. Please try again.`);
+      const errorMsg = error.response?.data?.message || error.message || 'Unknown error';
+      alert(`Failed to download PDF report for ${candidateName}.\n\nError: ${errorMsg}`);
     } finally {
       setDownloadingPDF(prev => ({ ...prev, [interviewId]: false }));
     }
@@ -222,7 +180,7 @@ const Dashboard = () => {
               className="px-4 py-3 bg-green-600 text-white rounded-xl font-bold hover:bg-green-700 transition-colors shadow-lg flex items-center gap-2"
             >
               <ArrowDownTrayIcon className="h-5 w-5" />
-              Download PDF ({selectedRecordings.length})
+              Download CSV ({selectedRecordings.length})
             </button>
           )}
           <button 
