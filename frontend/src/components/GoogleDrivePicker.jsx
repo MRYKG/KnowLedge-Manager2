@@ -98,8 +98,7 @@ const GoogleDrivePicker = ({ onFilesSelected, meetingDate }) => {
         // api.post(
         //   '/audio/google-drive',
         axiosInstance.post(
-        axiosInstance.post(
-          '/audio/google-drive',
+          '/api/v1/audio/google-drive',
           {
             fileId: file.id,
             fileName: file.name,
