@@ -12,15 +12,28 @@ class RecallService {
       }
     });
   }
+// by me
+  // async createBot(meetingUrl, botName = null, questions = [], audioUrls = []) {
+  //   try {
+  //     const questionsParam = questions.length > 0 ? questions.join('|') : '';
+  //     const audioUrlsParam = audioUrls.length > 0 ? encodeURIComponent(JSON.stringify(audioUrls)) : '';
+  //     const botId = Date.now();
+  //     const backendUrl = process.env.BACKEND_URL || 'http://localhost:3000';
+      
+  //     // Validate that backend URL is not localhost
+  //     if (backendUrl.includes('localhost') || backendUrl.includes('127.0.0.1')) {
+  //       throw new ApiError(400, 'BACKEND_URL must be a publicly accessible URL (not localhost). Use ngrok or deploy your backend.');
+  //     }
+  //     const webpageUrl = `${recallConfig.botWebpageUrl.replace('interview-bot.html', 'interview-bot-dynamic.html')}?audioUrls=${audioUrlsParam}&botId=${botId}&backend=${encodeURIComponent(backendUrl)}`;
 
+  // Sudhanshu
   async createBot(meetingUrl, botName = null, questions = [], audioUrls = []) {
     try {
       const questionsParam = questions.length > 0 ? questions.join('|') : '';
       const audioUrlsParam = audioUrls.length > 0 ? encodeURIComponent(JSON.stringify(audioUrls)) : '';
       const botId = Date.now();
-      const backendUrl = process.env.BACKEND_URL || 'http://localhost:3000';
-      const webpageUrl = `${recallConfig.botWebpageUrl.replace('interview-bot.html', 'interview-bot-dynamic.html')}?audioUrls=${audioUrlsParam}&botId=${botId}&backend=${encodeURIComponent(backendUrl)}`;
-
+   //  const backendUrl = process.env.BACKEND_URL || 'http://localhost:3000';
+        const webpageUrl = `${recallConfig.botWebpageUrl.replace('interview-bot.html', 'interview-bot-dynamic.html')}?audioUrls=${audioUrlsParam}&botId=${botId}`;  
       const response = await this.client.post('/bot', {
         meeting_url: meetingUrl,
         bot_name: botName || recallConfig.bot.name,
