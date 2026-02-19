@@ -2,6 +2,8 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 console.log(process.env.BOT_WEBPAGE_URL, 'BOT_WEBPAGE_URL from env');
+console.log('RECALL_API_KEY loaded:', process.env.RECALL_API_KEY ? 'YES (length: ' + process.env.RECALL_API_KEY.length + ')' : 'NO - MISSING!');
+
 export const recallConfig = {
   apiKey: process.env.RECALL_API_KEY,
   baseUrl: 'https://ap-northeast-1.recall.ai/api/v1',

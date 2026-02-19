@@ -7,10 +7,11 @@ class RecallService {
     this.client = axios.create({
       baseURL: recallConfig.baseUrl,
       headers: {
-        'Authorization': `Bearer ${recallConfig.apiKey}`,
+        'Authorization': `Token ${recallConfig.apiKey}`,
         'Content-Type': 'application/json'
       }
     });
+    console.log('Recall.ai client initialized with API key:', recallConfig.apiKey ? 'Present' : 'MISSING');
   }
 // by me
   // async createBot(meetingUrl, botName = null, questions = [], audioUrls = []) {
