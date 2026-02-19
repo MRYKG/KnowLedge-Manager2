@@ -2,7 +2,8 @@ import axios from 'axios';
 
 const axiosInstance = axios.create({
   baseURL: import.meta.env.VITE_BACKEND_URL || 'http://localhost:3000',
-  withCredentials: true // Important: Send cookies with requests
+  timeout: 300000,
+  withCredentials: true
 });
 
 let isRefreshing = false;
@@ -22,7 +23,7 @@ const processQueue = (error, token = null) => {
 // Request interceptor - Add access token to headers
 axiosInstance.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('accessToken');
+    const token = localStorage.getItem('accessToken') || localStorage.getItem('token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -64,10 +65,14 @@ axiosInstance.interceptors.response.use(
 
         const { accessToken } = response.data.data;
         localStorage.setItem('accessToken', accessToken);
+        localStorage.setItem('token', accessToken);
 
         // Update authorization header
         axiosInstance.defaults.headers.common.Authorization = `Bearer ${accessToken}`;
         originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+
+        // Dispatch event to notify AuthContext
+        window.dispatchEvent(new CustomEvent('tokenRefreshed', { detail: { token: accessToken } }));
 
         processQueue(null, accessToken);
         return axiosInstance(originalRequest);
@@ -76,7 +81,15 @@ axiosInstance.interceptors.response.use(
         
         // Refresh failed - logout user
         localStorage.removeItem('accessToken');
-        window.location.href = '/login';
+        localStorage.removeItem('token');
+        
+        // Dispatch logout event
+        window.dispatchEvent(new CustomEvent('logoutRequired'));
+        
+        // Only redirect if not already on login page
+        if (window.location.pathname !== '/login') {
+          window.location.href = '/login';
+        }
         
         return Promise.reject(refreshError);
       } finally {

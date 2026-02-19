@@ -7,7 +7,8 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "nodemon server.js",
     "start": "node server.js",
-    "bot-server": "node start-bot-server.js"
+    "bot-server": "node start-bot-server.js",
+    "ngrok": "node start-ngrok.js"
   },
   "keywords": [],
   "author": "",
@@ -38,6 +39,7 @@
     "mammoth": "^1.11.0",
     "mongoose": "^8.18.2",
     "multer": "^2.0.2",
+    "ngrok": "^5.0.0-beta.2",
     "node-cron": "^4.2.1",
     "nodemailer": "^7.0.9",
     "nodemon": "^3.0.2",

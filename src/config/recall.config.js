@@ -6,7 +6,7 @@ export const recallConfig = {
   apiKey: process.env.RECALL_API_KEY,
   baseUrl: 'https://ap-northeast-1.recall.ai/api/v1',
   webhookUrl: process.env.RECALL_WEBHOOK_URL || `${process.env.BACKEND_URL}/api/v1/recall/webhook`,
-  botWebpageUrl: process.env.BOT_WEBPAGE_URL || 'https://94c7-103-187-96-186.ngrok-free.app/interview-bot.html',
+  botWebpageUrl: process.env.BOT_WEBPAGE_URL || 'https://interproportional-asynchronously-peggy.ngrok-free.dev/interview-bot.html',
   bot: {
     name: process.env.BOT_NAME || 'Interview Assistant',
     maxDuration: parseInt(process.env.INTERVIEW_DURATION_MINUTES || '30') * 60,

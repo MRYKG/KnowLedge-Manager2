@@ -7,7 +7,7 @@ class RecallService {
     this.client = axios.create({
       baseURL: recallConfig.baseUrl,
       headers: {
-        'Authorization': `Token ${recallConfig.apiKey}`,
+        'Authorization': `Bearer ${recallConfig.apiKey}`,
         'Content-Type': 'application/json'
       }
     });

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import axiosInstance from '../utils/axios';
+import axiosInstance from '../utils/axiosInstance';
 import {
   CloudArrowUpIcon,
   DocumentIcon,
