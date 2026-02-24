@@ -141,7 +141,7 @@ const Dashboard = () => {
   const downloadIndividualPDF = async (interviewId, candidateName) => {
     setDownloadingPDF(prev => ({ ...prev, [interviewId]: true }));
     try {
-      const response = await api.get(`/api/v1/interviews/${interviewId}/pdf`, {
+      const response = await api.get(`/interviews/${interviewId}/pdf`, {
         responseType: 'blob'
       });
       
@@ -156,7 +156,7 @@ const Dashboard = () => {
       window.URL.revokeObjectURL(url);
     } catch (error) {
       console.error('Error downloading PDF:', error);
-      alert(`Failed to download PDF report for ${candidateName}. Please try again.`);
+      alert(`Failed to download PDF report. ${error.response?.data?.message || error.message}`);
     } finally {
       setDownloadingPDF(prev => ({ ...prev, [interviewId]: false }));
     }

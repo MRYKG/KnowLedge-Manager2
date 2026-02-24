@@ -72,7 +72,7 @@
         <div class="log" id="log"></div>
     </div>
 
-    <audio id="audioPlayer" style="display: none;"></audio>
+    <audio id="audioPlayer" style="display: none;" autoplay muted></audio>
 
     <script>
         const statusEl = document.getElementById('status');
@@ -118,10 +118,23 @@
 
         async function playAudio(url) {
             return new Promise((resolve, reject) => {
+                log(`Playing audio: ${url}`);
+                audioPlayer.muted = false; // Unmute after first interaction
                 audioPlayer.src = url;
-                audioPlayer.onended = resolve;
-                audioPlayer.onerror = reject;
-                audioPlayer.play().catch(reject);
+                audioPlayer.onended = () => {
+                    log('Audio finished playing');
+                    resolve();
+                };
+                audioPlayer.onerror = (e) => {
+                    log(`Audio error: ${e}`);
+                    reject(e);
+                };
+                audioPlayer.play()
+                    .then(() => log('Audio playing...'))
+                    .catch((err) => {
+                        log(`Autoplay blocked: ${err.message}`);
+                        reject(err);
+                    });
             });
         }
 

@@ -5,17 +5,17 @@ import { analyzeCandidateAnswers } from "./candidateAnalysis.services.js";
 import { generateInterviewPDF } from "./pdfReportGenerator.services.js";
 import { supabase } from "../utils/supabaseClient.js";
 import ApiError from "../utils/ApiError.js";
-import realtimeInterviewService from "./realtimeInterview.service.js";
+import meetBotInterviewService from "./meetBotInterview.service.js";
 
 class InterviewBotService {
   async scheduleInterview(interviewData) {
-    const { meetingUrl, candidateEmail, interviewId, jobDescription, questions } = interviewData;
+    const { meetingUrl, candidateEmail, interviewId, level = 'Mid-Senior' } = interviewData;
 
     const tempBotId = `temp_${Date.now()}`;
     
-    // Generate audio files for questions
-    console.log(`[${tempBotId}] Generating audio for ${questions.length} questions...`);
-    const audioUrls = await realtimeInterviewService.prepareInterviewAudio(tempBotId, questions);
+    console.log(`[${tempBotId}] Generating audio with ElevenLabs for ${level} level...`);
+    const audioUrls = await meetBotInterviewService.prepareInterviewAudio(tempBotId, level);
+    const questions = meetBotInterviewService.getQuestionsByLevel(level);
     console.log(`[${tempBotId}] Audio generation complete`);
 
     const botData = await recallService.createBot(
@@ -32,7 +32,7 @@ class InterviewBotService {
       candidateEmail,
       status: "created",
       botData,
-      metadata: { jobDescription, questions, audioUrls },
+      metadata: { level, questions, audioUrls },
     });
 
     this.monitorAndConduct(botData.id, questions);

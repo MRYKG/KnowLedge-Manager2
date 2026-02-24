@@ -108,8 +108,7 @@ export const updateInterviewScore = asyncHandler(async (req, res) => {
 export const generatePDFReport = asyncHandler(async (req, res) => {
   const { id } = req.params;
 
-  const interview = await Interview.findById(id)
-    .populate('userId', 'name email');
+  const interview = await Interview.findById(id).populate('userId', 'name email');
 
   if (!interview) {
     throw new ApiError(404, 'Interview not found');
@@ -119,20 +118,15 @@ export const generatePDFReport = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'Interview must be scored before generating PDF report');
   }
 
-  try {
-    const pdfBuffer = await generateInterviewPDF(interview);
-    
-    const fileName = `Interview_Report_${interview.candidateName.replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.pdf`;
-    
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
-    res.setHeader('Content-Length', pdfBuffer.length);
-    
-    res.send(pdfBuffer);
-  } catch (error) {
-    console.error('PDF generation error:', error);
-    throw new ApiError(500, 'Failed to generate PDF report');
-  }
+  const pdfBuffer = await generateInterviewPDF(interview);
+  const fileName = `Interview_Report_${interview.candidateName.replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.pdf`;
+  
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+  res.setHeader('Content-Length', pdfBuffer.length);
+  res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
+  
+  res.send(pdfBuffer);
 });
 
 /**
@@ -146,18 +140,13 @@ export const generateBulkPDF = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'HTML content is required');
   }
 
-  try {
-    const pdfBuffer = await generatePDFFromHTML(htmlContent);
-    
-    const pdfFileName = filename || `bulk_interview_report_${new Date().toISOString().split('T')[0]}.pdf`;
-    
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${pdfFileName}"`);
-    res.setHeader('Content-Length', pdfBuffer.length);
-    
-    res.send(pdfBuffer);
-  } catch (error) {
-    console.error('Bulk PDF generation error:', error);
-    throw new ApiError(500, 'Failed to generate bulk PDF report');
-  }
+  const pdfBuffer = await generatePDFFromHTML(htmlContent);
+  const pdfFileName = filename || `bulk_interview_report_${new Date().toISOString().split('T')[0]}.pdf`;
+  
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="${pdfFileName}"`);
+  res.setHeader('Content-Length', pdfBuffer.length);
+  res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
+  
+  res.send(pdfBuffer);
 });

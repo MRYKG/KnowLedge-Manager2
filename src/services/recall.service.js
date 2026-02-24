@@ -30,12 +30,7 @@ class RecallService {
   // Sudhanshu
   async createBot(meetingUrl, botName = null, questions = [], audioUrls = []) {
     try {
-      const questionsParam = questions.length > 0 ? questions.join('|') : '';
-      const audioUrlsParam = audioUrls.length > 0 ? encodeURIComponent(JSON.stringify(audioUrls)) : '';
-      const botId = Date.now();
-   //  const backendUrl = process.env.BACKEND_URL || 'http://localhost:3000';
-        const webpageUrl = `${recallConfig.botWebpageUrl.replace('interview-bot.html', 'interview-bot-dynamic.html')}?audioUrls=${audioUrlsParam}&botId=${botId}`;  
-      const response = await this.client.post('/bot', {
+      const payload = {
         meeting_url: meetingUrl,
         bot_name: botName || recallConfig.bot.name,
         recording_config: {
@@ -44,21 +39,11 @@ class RecallService {
               meeting_captions: {}
             }
           }
-        },
-        output_media: {
-          camera: {
-            kind: 'webpage',
-            config: {
-              url: webpageUrl,
-              headers: {
-                'ngrok-skip-browser-warning': 'true'
-              }
-            }
-          }
         }
-      });
+      };
 
-      console.log('Bot created with dynamic webpage:', webpageUrl);
+      const response = await this.client.post('/bot', payload);
+      console.log('Bot created successfully');
       return response.data;
     } catch (error) {
       console.error('Recall.ai API Error:', error.response?.data);

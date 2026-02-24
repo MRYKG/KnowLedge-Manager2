@@ -5,7 +5,7 @@ import ApiResponse from '../utils/ApiResponse.js';
 import ApiError from '../utils/ApiError.js';
 
 export const scheduleInterviewWithBot = asyncHandler(async (req, res) => {
-  const { meetingUrl, candidateEmail, candidateName, jobDescription, questions, scheduledTime } = req.body;
+  const { meetingUrl, candidateEmail, candidateName, level = 'Mid-Senior', scheduledTime } = req.body;
 
   if (!meetingUrl || !candidateEmail) {
     throw new ApiError(400, 'Meeting URL and candidate email are required');
@@ -17,7 +17,7 @@ export const scheduleInterviewWithBot = asyncHandler(async (req, res) => {
     interviewDate: scheduledTime || new Date(),
     fileName: `recall_bot_${Date.now()}`,
     fileHash: `recall_${Date.now()}_${candidateEmail}`,
-    position: jobDescription || 'Unknown Position',
+    position: level || 'Mid-Senior',
     status: 'pending',
     isAIInterview: true
   });
@@ -26,16 +26,15 @@ export const scheduleInterviewWithBot = asyncHandler(async (req, res) => {
     meetingUrl,
     candidateEmail,
     interviewId: interview._id,
-    jobDescription,
-    questions
+    level
   });
 
   res.status(201).json(new ApiResponse(201, {
     interview,
     bot: recallBot,
-    webpageUrl: `${process.env.BOT_WEBPAGE_URL}?questions=${encodeURIComponent((questions || []).join('|'))}&botId=${recallBot.botId}`,
-    instructions: 'Bot will join the meeting and automatically conduct the interview using an interactive webpage.'
-  }, 'Interactive interview bot scheduled successfully.'));
+    webpageUrl: `${process.env.BOT_WEBPAGE_URL}?botId=${recallBot.botId}`,
+    instructions: 'Bot will join the meeting and automatically conduct the interview with ElevenLabs voice.'
+  }, 'Interview bot scheduled successfully.'));
 });
 
 export const getInterviewStatus = asyncHandler(async (req, res) => {
