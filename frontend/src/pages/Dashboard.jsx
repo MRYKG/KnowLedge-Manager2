@@ -145,6 +145,10 @@ const Dashboard = () => {
         responseType: 'blob'
       });
       
+      if (response.data.size === 0) {
+        throw new Error('Received empty PDF file');
+      }
+      
       const blob = new Blob([response.data], { type: 'application/pdf' });
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -152,11 +156,15 @@ const Dashboard = () => {
       link.download = `Interview_Report_${candidateName.replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.pdf`;
       document.body.appendChild(link);
       link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
+      setTimeout(() => {
+        link.remove();
+        window.URL.revokeObjectURL(url);
+      }, 100);
     } catch (error) {
       console.error('Error downloading PDF:', error);
       alert(`Failed to download PDF report. ${error.response?.data?.message || error.message}`);
+      const errorMsg = error.response?.data?.message || error.message || 'Unknown error';
+      alert(`Failed to download PDF report for ${candidateName}.\n\nError: ${errorMsg}`);
     } finally {
       setDownloadingPDF(prev => ({ ...prev, [interviewId]: false }));
     }

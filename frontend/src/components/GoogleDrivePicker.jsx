@@ -29,7 +29,9 @@ const GoogleDrivePicker = ({ onFilesSelected, meetingDate }) => {
     const fetchDriveToken = async () => {
       try {
         // Call backend endpoint to get the stored Drive token for the logged-in user
-        const response = await axiosInstance.get('/api/v1/auth/google-drive-token');
+
+        const response = await api.get('/auth/google-drive-token');
+        // const response = await axiosInstance.get('/api/v1/auth/google-drive-token'); //Old one
         if (response.data?.data?.token) {
           setDriveToken(response.data.data.token);
           console.log('Google Drive token retrieved; will reuse for picker');
@@ -93,6 +95,8 @@ const GoogleDrivePicker = ({ onFilesSelected, meetingDate }) => {
       const selectedModel = localStorage.getItem('selectedModel') || 'gemini-2.5-flash';
 
       const uploadPromises = selectedFiles.map((file) =>
+        // api.post(
+        //   '/audio/google-drive',
         axiosInstance.post(
           '/api/v1/audio/google-drive',
           {
